@@ -1,6 +1,7 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
 
-const API_URL = "http://localhost:3000";
+/** Set VITE_API_URL in .env (see .env.example); defaults to the local API. */
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
 const axiosClient = axios.create({
   baseURL: API_URL,
