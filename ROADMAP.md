@@ -9,7 +9,7 @@ Planned development of **Auth System**, from a working JWT prototype to a secure
 | [3. Database & infrastructure](#3-database--infrastructure) | Migrations, Docker | ✅ Done | [#6](https://github.com/madan-stha/auth-system/issues/6) |
 | [4. Advanced authentication](#4-advanced-authentication) | Roles, sessions, token reuse detection | ✅ Done | [#7](https://github.com/madan-stha/auth-system/issues/7) |
 | [5. Testing & CI](#5-testing--ci) | Unit and e2e tests, GitHub Actions | ✅ Done | [#8](https://github.com/madan-stha/auth-system/issues/8) |
-| [6. Frontend](#6-frontend) | UI, form validation, session handling | 🔄 In progress | [#9](https://github.com/madan-stha/auth-system/issues/9) |
+| [6. Frontend](#6-frontend) | UI, form validation, session handling | ✅ Done | [#9](https://github.com/madan-stha/auth-system/issues/9) |
 | [7. Documentation & deployment](#7-documentation--deployment) | API docs, containers, hosting | 🔄 In progress | [#10](https://github.com/madan-stha/auth-system/issues/10) |
 
 Progress on each milestone is tracked in its GitHub issue.
@@ -56,10 +56,10 @@ Progress on each milestone is tracked in its GitHub issue.
 ## 6. Frontend
 - [x] Single in-flight token refresh shared by concurrent requests
 - [x] Redirect to login when the session can't be restored
-- [ ] Material UI layout and pages
-- [ ] Form validation with `react-hook-form` and `zod`, with inline error messages
-- [ ] Configurable API URL (`VITE_API_URL`)
-- [ ] Admin and active-sessions pages
+- [x] Material UI layout and pages
+- [x] Form validation with `react-hook-form` and `zod`, with inline error messages
+- [x] Configurable API URL (`VITE_API_URL`)
+- [x] Admin and active-sessions pages
 
 ## 7. Documentation & deployment
 - [x] Project README with architecture, auth flow diagram and setup guide

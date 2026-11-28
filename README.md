@@ -21,6 +21,7 @@ A full stack **JWT authentication** reference project: a **NestJS** API with sho
 - **Automatic retry**: an Axios interceptor catches a `401`, refreshes the token once and replays the original request
 - **Per-device sessions**: list your sessions (browser, IP, last activity), revoke one, log out of this device or of all devices
 - **Protected routes** on both sides: a Passport `JwtAuthGuard` on the API and a `ProtectedRoute` component on the client
+- **Client UI** (Material UI, light and dark mode): profile, a **sessions page** to sign out any device, an admin dashboard, and forms with inline validation that mirrors the API's rules
 - **Validated configuration**: the API refuses to start if a secret is missing, shorter than 32 characters, or reused for both token types
 - **Input validation**: DTOs reject bad input and unknown fields with clear `400` messages. Passwords need 8–72 characters with mixed case and a number, and emails are normalized (trimmed and lowercased).
 - **Password hashes never leave the server**: not loaded by default, and stripped from every response
@@ -129,11 +130,12 @@ auth-system/
 │   ├── src/common/               exception filter, input transforms
 │   ├── docker-compose.yml        local MySQL (+ optional Adminer)
 │   └── .env.example
-├── auth-client/                  React + Vite client (port 5173)
-│   ├── src/api/axiosClient.ts    token storage + 401 → refresh → retry interceptor
-│   ├── src/context/              AuthProvider (session restore, login, logout)
-│   ├── src/components/           ProtectedRoute
-│   └── src/pages/                Login, Register, Profile, Reports
+├── auth-client/                  React + Vite + Material UI client (port 5173)
+│   ├── src/api/                  token storage, shared refresh + retry interceptor, typed endpoints
+│   ├── src/context/              AuthProvider (session restore, login, logout everywhere)
+│   ├── src/components/           app shell and nav, route guards, shared layouts
+│   ├── src/pages/                Login, Register, Profile, Sessions, Admin (lazily loaded)
+│   └── src/lib/                  zod schemas mirroring the API, formatting helpers
 └── ROADMAP.md
 ```
 
@@ -180,7 +182,7 @@ cd auth-client
 npm install
 npm run dev
 ```
-Open http://localhost:5173, register an account and log in.
+Open http://localhost:5173, register an account and log in. To point the client at another API, copy `auth-client/.env.example` to `.env.local` and set `VITE_API_URL`.
 
 ## Database migrations
 
@@ -234,7 +236,7 @@ Expired refresh tokens are deleted by an hourly background job. Revoked tokens a
 See **[ROADMAP.md](ROADMAP.md)** for the full plan. Coming next:
 
 - Unit tests and a GitHub Actions CI pipeline
-- A polished MUI interface and Swagger API docs
+- Swagger API docs, Dockerfiles and a hosted demo
 
 ## Author
 
