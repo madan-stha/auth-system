@@ -39,6 +39,7 @@ export type TestEnv = Partial<Record<keyof typeof TEST_ENV, string>>;
  */
 export async function createTestApp(
   env: TestEnv = {},
+  beforeInit?: (app: INestApplication) => void,
 ): Promise<INestApplication> {
   // ConfigModule.forRoot() validates process.env when it is called,
   // so the environment must be in place before the module is built.
@@ -69,6 +70,7 @@ export async function createTestApp(
 
   const app = moduleRef.createNestApplication();
   configureApp(app);
+  beforeInit?.(app);
   await app.init();
   return app;
 }
