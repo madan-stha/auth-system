@@ -63,7 +63,7 @@ Progress on each milestone is tracked in its GitHub issue.
 
 ## 7. Documentation & deployment
 - [x] Project README with architecture, auth flow diagram and setup guide
-- [ ] OpenAPI / Swagger documentation at `/api/docs`
+- [x] OpenAPI / Swagger documentation at `/api/docs`
 - [ ] Dockerfiles for API and client, and a full-stack Compose setup
 - [ ] Hosted demo deployment
 

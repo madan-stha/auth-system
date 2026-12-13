@@ -11,6 +11,8 @@ npm run seed           # optional demo and admin users
 npm run start:dev      # http://localhost:3000
 ```
 
+API docs (Swagger UI): http://localhost:3000/api/docs
+
 | Command | What it does |
 |---|---|
 | `npm run start:dev` | Start with hot reload |
