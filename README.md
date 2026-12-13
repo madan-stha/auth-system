@@ -86,6 +86,8 @@ Access tokens are stateless, so an access token from an ended session stays vali
 
 ## API
 
+Interactive docs (Swagger UI) are served at **http://localhost:3000/api/docs** while the API runs, and the OpenAPI document at `/api/docs-json`. To try a protected endpoint, log in with `POST /auth/login`, click **Authorize** and paste the `access_token`.
+
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
 | `POST` | `/users/register` | – | Create an account `{ email, password, name? }` |
@@ -175,6 +177,7 @@ Then run `npm run migration:run`.
 ```bash
 npm run start:dev
 ```
+The API listens on http://localhost:3000. Browse and try every endpoint at http://localhost:3000/api/docs.
 
 ### 4. Run the client
 ```bash
@@ -213,6 +216,7 @@ Expired refresh tokens are deleted by an hourly background job. Revoked tokens a
 | `RATE_LIMIT_TTL_SECONDS` | | `60` | Rate-limit window |
 | `RATE_LIMIT_MAX` | | `100` | Requests per IP per window, on every route |
 | `AUTH_RATE_LIMIT_MAX` | | `5` | Requests per IP per window on login and sign-up |
+| `SWAGGER_ENABLED` | | `true` | Serve Swagger UI at `/api/docs`; set to `false` to hide it in production |
 | `SEED_ADMIN_PASSWORD` | | random | Admin password for `npm run seed` (generated and printed once if empty) |
 
 ## Testing and CI
@@ -235,8 +239,8 @@ Expired refresh tokens are deleted by an hourly background job. Revoked tokens a
 
 See **[ROADMAP.md](ROADMAP.md)** for the full plan. Coming next:
 
-- Unit tests and a GitHub Actions CI pipeline
-- Swagger API docs, Dockerfiles and a hosted demo
+- Dockerfiles and a full-stack Docker Compose setup
+- A hosted demo
 
 ## Author
 

@@ -42,4 +42,8 @@ export const envValidationSchema = Joi.object({
   RATE_LIMIT_MAX: Joi.number().integer().min(1).default(100),
   // Stricter limit for login and sign-up (brute-force protection).
   AUTH_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(5),
+
+  // Serve Swagger UI at /api/docs. On by default; set to false to hide the
+  // docs on a public production deployment.
+  SWAGGER_ENABLED: Joi.boolean().default(true),
 });
