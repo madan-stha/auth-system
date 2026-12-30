@@ -68,12 +68,20 @@ export class ApplicationsService {
     return apps.map(toResponse);
   }
 
-  async get(ownerId: number, clientId: string) {
+  /** The app itself, for use by other services. 404 if it isn't the owner's. */
+  async findOwned(ownerId: number, clientId: string): Promise<Application> {
     const app = await this.appsRepo.findOne({
       where: this.owned(ownerId, clientId),
     });
     if (!app) throw new NotFoundException('Application not found');
-    return toResponse(app);
+    return app;
+  }
+
+  async get(
+    ownerId: number,
+    clientId: string,
+  ): Promise<ApplicationResponseDto> {
+    return toResponse(await this.findOwned(ownerId, clientId));
   }
 
   async update(ownerId: number, clientId: string, dto: UpdateApplicationDto) {
