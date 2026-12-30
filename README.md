@@ -32,7 +32,7 @@ A full stack **JWT authentication** reference project: a **NestJS** API with sho
 - **App registration** (version 2, in progress): developers register their apps and get a `client_id` and a client secret, which is shown once and stored only as a hash. Each developer can reach only their own apps.
 - **Separate users per app** (version 2, in progress): the same email in two apps is two unrelated users with their own passwords, kept apart from developer accounts
 - **Public-key access tokens** (RS256): anyone can verify a token with the keys at `/.well-known/jwks.json`, but only this API can create one. Private keys are encrypted in the database and can be rotated without logging anyone out.
-- **Hosted login** (version 2, in progress): apps send their users to a login page on this server and get them back with a one-time code (OAuth 2.0 authorization code flow with PKCE). The app never sees a password. Users stay logged in through rotating refresh tokens, and a stolen one ends its session.
+- **Hosted login**: apps send their users to a login page on this server and get them back with a one-time code (OAuth 2.0 authorization code flow with PKCE). The app never sees a password. Users stay logged in through rotating refresh tokens, and a stolen one ends its session.
 - **OpenID Connect**: apps can connect with a standard login library, which configures itself from `/.well-known/openid-configuration`. Tested with [`openid-client`](https://github.com/panva/openid-client).
 - **Rate limiting** per IP on every route, with a much stricter limit on login and sign-up against password guessing (`429`)
 - **Security headers** with `helmet`
@@ -154,7 +154,11 @@ What happens underneath, or how to do it without a library:
    curl http://localhost:3000/oauth/revoke -u "$CLIENT_ID:$CLIENT_SECRET" -d token="$REFRESH_TOKEN"
    ```
 
-A code works once, only for the app it was issued to, and only with the right `code_verifier`. If a code or a refresh token is used a second time, it may have been stolen, so the session ends. As above, a refresh token repeated within `REFRESH_REUSE_GRACE_SECONDS` is only refused. Support for apps without a backend is [coming next](https://github.com/madan-stha/auth-system/issues/21).
+A code works once, only for the app it was issued to, and only with the right `code_verifier`. If a code or a refresh token is used a second time, it may have been stolen, so the session ends. As above, a refresh token repeated within `REFRESH_REUSE_GRACE_SECONDS` is only refused.
+
+**Apps without a backend** (single-page and mobile apps) can't keep a secret. Register them with `"type": "public"`: they get none, and send `client_id` in the body instead of HTTP Basic. PKCE protects their codes. If the app calls `/oauth/token` or `/oauth/userinfo` from a website, add that website to `allowedOrigins`, e.g. `https://myshop.example`; scripts on any other website are refused. Mobile apps need an `https` redirect URL that opens the app; custom schemes such as `myapp://` aren't supported.
+
+**Logging out through the browser:** send the user to `/oauth/logout?id_token_hint=ID_TOKEN&post_logout_redirect_uri=...`. It ends the session and returns to the app. The address must be in the app's `postLogoutRedirectUrls`; without one, the user sees a confirmation page.
 
 ## API
 
@@ -173,14 +177,15 @@ Interactive docs (Swagger UI) are served at **http://localhost:3000/api/docs** w
 | `GET` | `/users/summary` | Bearer, **admin** | Account statistics: users, admins, new sign-ups, active sessions |
 | `GET` | `/.well-known/jwks.json` | – | Public keys that verify access tokens |
 | `GET` | `/oauth/authorize` | – | Hosted login page for a registered app |
-| `POST` | `/oauth/token` | Client id and secret | Exchange a one-time code or a refresh token for new tokens |
+| `GET` | `/oauth/logout` | ID token | Log the user out through the browser |
+| `POST` | `/oauth/token` | Client id, and secret if it has one | Exchange a one-time code or a refresh token for new tokens |
 | `GET` | `/oauth/userinfo` | App user's token | The user's id and, depending on the scopes, email and name |
 | `GET` | `/.well-known/openid-configuration` | – | OpenID Connect discovery |
-| `POST` | `/oauth/revoke` | Client id and secret | End a user's session in the app |
-| `POST` | `/applications` | Bearer | Register an app `{ name, redirectUrls? }`. Returns the `clientSecret` once. |
+| `POST` | `/oauth/revoke` | Client id, and secret if it has one | End a user's session in the app |
+| `POST` | `/applications` | Bearer | Register an app `{ name, type?, redirectUrls?, postLogoutRedirectUrls?, allowedOrigins? }`. Returns the `clientSecret` once, unless `type` is `public`. |
 | `GET` | `/applications` | Bearer | Your apps |
 | `GET` | `/applications/:clientId` | Bearer | One of your apps; `404` if it is not yours |
-| `PATCH` | `/applications/:clientId` | Bearer | Change `name` or `redirectUrls` |
+| `PATCH` | `/applications/:clientId` | Bearer | Change anything except `type` |
 | `POST` | `/applications/:clientId/rotate-secret` | Bearer | Replace the client secret; the old one stops working at once |
 | `DELETE` | `/applications/:clientId` | Bearer | Delete the app and all its users |
 | `GET` | `/applications/:clientId/users` | Bearer | Your app's users, newest first (`?limit=50&offset=0`) |
