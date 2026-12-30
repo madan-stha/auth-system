@@ -4,6 +4,8 @@ import { createHash, createPublicKey, randomBytes } from 'crypto';
 import request from 'supertest';
 import { DataSource, Repository } from 'typeorm';
 import { AppUser } from '../src/app-users/app-user.entity';
+import { AppSession } from '../src/oauth/app-session.entity';
+import { AppSessionsService } from '../src/oauth/app-sessions.service';
 import { AuthorizationCode } from '../src/oauth/authorization-code.entity';
 import { AuthorizationCodesService } from '../src/oauth/authorization-codes.service';
 import { createTestApp, TEST_ENV } from './utils/create-test-app';
@@ -142,6 +144,7 @@ describe('Hosted login (e2e)', () => {
       access_token: expect.any(String),
       token_type: 'Bearer',
       expires_in: 900,
+      refresh_token: expect.any(String),
     });
 
     const loggedIn = await submit({ email, password: PASSWORD });
@@ -355,6 +358,7 @@ describe('Hosted login (e2e)', () => {
     it.each([
       ['invalid_request', { grant_type: undefined }],
       ['unsupported_grant_type', { grant_type: 'password' }],
+      ['invalid_request', { grant_type: 'refresh_token' }],
       ['invalid_request', { code: undefined }],
       ['invalid_request', { redirect_uri: undefined }],
       ['invalid_request', { code_verifier: undefined }],
@@ -364,6 +368,182 @@ describe('Hosted login (e2e)', () => {
       const res = await exchange('some-code', changes);
       expect(res.status).toBe(400);
       expect(res.body.error).toBe(error);
+    });
+  });
+
+  describe('staying logged in', () => {
+    const LONG_AGO = new Date(Date.now() - 60_000);
+    let sessionsRepo: Repository<AppSession>;
+
+    beforeAll(() => {
+      sessionsRepo = app.get(DataSource).getRepository(AppSession);
+    });
+
+    interface Tokens {
+      access_token: string;
+      refresh_token: string;
+    }
+    const startSession = async (): Promise<Tokens> =>
+      (await exchange(await newCode())).body;
+    const sidOf = (tokens: Tokens): string =>
+      new JwtService().decode(tokens.access_token).sid;
+    const refresh = (token: string, client = shop) =>
+      http
+        .post('/oauth/token')
+        .auth(client.clientId, client.clientSecret)
+        .type('form')
+        .send({ grant_type: 'refresh_token', refresh_token: token });
+    const revoke = (token: string | undefined, client = shop) =>
+      http
+        .post('/oauth/revoke')
+        .auth(client.clientId, client.clientSecret)
+        .type('form')
+        .send({ token });
+    const expectRefused = (res: request.Response) => {
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('invalid_grant');
+    };
+    /** Moves the last refresh out of the grace period. */
+    const passGracePeriod = (tokens: Tokens) =>
+      sessionsRepo.update(
+        { publicId: sidOf(tokens) },
+        { lastActiveAt: LONG_AGO },
+      );
+
+    it('gets new tokens for the same user and session, again and again', async () => {
+      const first = await startSession();
+      const second = await refresh(first.refresh_token);
+      expect(second.status).toBe(200);
+      expect(second.headers['cache-control']).toBe('no-store');
+      expect(second.body.refresh_token).not.toBe(first.refresh_token);
+      const third = await refresh(second.body.refresh_token);
+      expect(third.status).toBe(200);
+
+      const claims = (t: Tokens) => {
+        const { sub, sid, aud } = new JwtService().decode(t.access_token);
+        return { sub, sid, aud };
+      };
+      expect(claims(third.body)).toEqual(claims(first));
+      expect(claims(first).aud).toBe(shop.clientId);
+    });
+
+    it('stores only a hash, and extends the session on refresh', async () => {
+      const tokens = await startSession();
+      const publicId = sidOf(tokens);
+      const soon = new Date(Date.now() + 60_000);
+      await sessionsRepo.update({ publicId }, { expiresAt: soon });
+      await refresh(tokens.refresh_token).expect(200);
+
+      const session = await sessionsRepo.findOneByOrFail({ publicId });
+      expect(JSON.stringify(session)).not.toContain(
+        tokens.refresh_token.split('.')[1],
+      );
+      expect(session.expiresAt.getTime()).toBeGreaterThan(
+        Date.now() + 6 * 24 * 60 * 60 * 1000,
+      );
+    });
+
+    it("records the user's browser, not the app's server", async () => {
+      const page = await openPage().set('User-Agent', 'Phone');
+      const cookie = [].concat(page.headers['set-cookie'])[0].split(';')[0];
+      const csrf = /name="csrf" value="([^"]+)"/.exec(page.text)[1];
+      const res = await http
+        .post('/oauth/authorize')
+        .query(authorizeQuery({ prompt: 'create' }))
+        .set('Cookie', cookie)
+        .set('User-Agent', 'Phone')
+        .type('form')
+        .send({ csrf, email: newEmail(), password: PASSWORD });
+      const tokens = await exchange(paramsOf(res).get('code'));
+      const session = await sessionsRepo.findOneByOrFail({
+        publicId: sidOf(tokens.body),
+      });
+      expect(session.userAgent).toBe('Phone');
+      expect(session.ip).toEqual(expect.any(String));
+    });
+
+    it('ends the session when a used token comes back', async () => {
+      const stolen = await startSession();
+      const current = (await refresh(stolen.refresh_token)).body;
+      await passGracePeriod(stolen);
+      expectRefused(await refresh(stolen.refresh_token));
+      expectRefused(await refresh(current.refresh_token));
+    });
+
+    it('only refuses a used token right after the refresh', async () => {
+      const first = await startSession();
+      const current = (await refresh(first.refresh_token)).body;
+      expectRefused(await refresh(first.refresh_token));
+      expect((await refresh(current.refresh_token)).status).toBe(200);
+    });
+
+    it('lets only one of two simultaneous refreshes through', async () => {
+      const { refresh_token } = await startSession();
+      const results = await Promise.all([
+        refresh(refresh_token),
+        refresh(refresh_token),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 400]);
+    });
+
+    it("refuses another app, without harming the user's session", async () => {
+      const tokens = await startSession();
+      await passGracePeriod(tokens);
+      expectRefused(await refresh(tokens.refresh_token, other));
+      await revoke(tokens.refresh_token, other).expect(200);
+      expect((await refresh(tokens.refresh_token)).status).toBe(200);
+    });
+
+    it('refuses an expired session, then deletes it', async () => {
+      const tokens = await startSession();
+      const publicId = sidOf(tokens);
+      await sessionsRepo.update({ publicId }, { expiresAt: LONG_AGO });
+      expectRefused(await refresh(tokens.refresh_token));
+      await app.get(AppSessionsService).deleteExpired();
+      expect(await sessionsRepo.countBy({ publicId })).toBe(0);
+    });
+
+    it.each(['nonsense', `${'0'.repeat(32)}.${'x'.repeat(43)}`])(
+      'refuses the made-up token %s',
+      async (token) => {
+        expectRefused(await refresh(token));
+        await revoke(token).expect(200);
+      },
+    );
+
+    it('logs out one session and leaves the others', async () => {
+      const email = newEmail();
+      const phone = await exchange(paramsOf(await signUp(email)).get('code'));
+      const login = await submit({ email, password: PASSWORD });
+      const laptop = await exchange(paramsOf(login).get('code'));
+
+      await revoke(phone.body.refresh_token).expect(200);
+      expectRefused(await refresh(phone.body.refresh_token));
+      expect((await refresh(laptop.body.refresh_token)).status).toBe(200);
+    });
+
+    it('needs the app credentials and a token to log out', async () => {
+      const wrong = await revoke('x', { ...shop, clientSecret: 'wrong' });
+      expect(wrong.status).toBe(401);
+      const missing = await revoke(undefined);
+      expect(missing.body.error).toBe('invalid_request');
+    });
+
+    it('ends the session when its login code is replayed', async () => {
+      const code = await newCode();
+      const tokens = (await exchange(code)).body;
+      expectInvalidGrant(await exchange(code));
+      expectRefused(await refresh(tokens.refresh_token));
+    });
+
+    it('ends the sessions of a deleted user', async () => {
+      const tokens = await startSession();
+      const { sub } = new JwtService().decode(tokens.access_token);
+      await http
+        .delete(`/applications/${shop.clientId}/users/${sub}`)
+        .set('Authorization', developer)
+        .expect(204);
+      expectRefused(await refresh(tokens.refresh_token));
     });
   });
 
