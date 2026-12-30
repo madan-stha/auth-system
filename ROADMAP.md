@@ -16,7 +16,7 @@ Planned development of **Auth System**, in two versions:
 | [7. Documentation & deployment](#7-documentation--deployment) | README and API docs | ✅ Done | [#10](https://github.com/madan-stha/auth-system/issues/10) |
 | [8. Applications & separated users](#8-applications--separated-users) | Multi-tenant data model | ✅ Done | [#19](https://github.com/madan-stha/auth-system/issues/19) |
 | [9. Public-key token signing](#9-public-key-token-signing) | Tokens customers can verify | ✅ Done | [#20](https://github.com/madan-stha/auth-system/issues/20) |
-| [10. Hosted login](#10-hosted-login) | OAuth 2.0 code flow with PKCE | ⏳ Planned | [#21](https://github.com/madan-stha/auth-system/issues/21) |
+| [10. Hosted login](#10-hosted-login) | OAuth 2.0 code flow with PKCE | 🔄 In progress | [#21](https://github.com/madan-stha/auth-system/issues/21) |
 | [11. Developer dashboard](#11-developer-dashboard) | Self-service app management | ⏳ Planned | [#22](https://github.com/madan-stha/auth-system/issues/22) |
 | [12. Email verification & password reset](#12-email-verification--password-reset) | Account recovery | ⏳ Planned | [#23](https://github.com/madan-stha/auth-system/issues/23) |
 | [13. Demo app](#13-demo-app) | Proof that it works for others | ⏳ Planned | [#24](https://github.com/madan-stha/auth-system/issues/24) |
@@ -112,14 +112,14 @@ Let customer backends verify tokens without ever holding a key that can create t
 ## 10. Hosted login
 Let any app send its users to a hosted login page and get tokens back, following OAuth 2.0 and OpenID Connect.
 
-- [ ] `GET /oauth/authorize`: validate the client, exact redirect URL, `state` and PKCE challenge (S256)
-- [ ] Hosted login and sign-up pages that show the app's name
-- [ ] Short-lived, single-use authorization codes, stored hashed
+- [x] `GET /oauth/authorize`: validate the client, exact redirect URL, `state` and PKCE challenge (S256)
+- [x] Hosted login and sign-up pages that show the app's name
+- [x] Short-lived, single-use authorization codes, stored hashed
 - [ ] `POST /oauth/token`: exchange a code or refresh token for tokens
 - [ ] ID token with `nonce`, a `/oauth/userinfo` endpoint and an OpenID discovery document
 - [ ] Refresh rotation, reuse detection and sessions working per app
 - [ ] Per-app logout and allowed browser origins (CORS)
-- [ ] Tests for replayed codes, wrong PKCE verifier and unregistered redirect URLs
+- [x] Tests for replayed codes, wrong PKCE verifier and unregistered redirect URLs
 
 ## 11. Developer dashboard
 Give developers a UI to manage their apps and users without calling the API by hand.
