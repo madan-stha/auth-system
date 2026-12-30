@@ -22,14 +22,16 @@ import {
   REFRESH_COOKIE_PATH,
 } from './auth.service';
 import { RefreshToken } from './refresh-token.entity';
+import {
+  AccessTokenService,
+  DEVELOPER_AUDIENCE,
+} from '../keys/access-token.service';
 import { UsersService } from '../users/users.service';
 import { User } from '../users/user.entity';
 import { Role } from './roles/role.enum';
 
 const CONFIG: Record<string, unknown> = {
-  JWT_ACCESS_SECRET: 'a'.repeat(32),
   JWT_REFRESH_SECRET: 'r'.repeat(32),
-  JWT_ACCESS_TTL: '15m',
   JWT_REFRESH_TTL_DAYS: 7,
   REFRESH_REUSE_GRACE_SECONDS: 10,
 };
@@ -67,6 +69,7 @@ describe('AuthService', () => {
     >
   >;
   let users: jest.Mocked<Pick<UsersService, 'findByEmailWithPassword'>>;
+  let accessTokens: jest.Mocked<Pick<AccessTokenService, 'sign'>>;
   let service: AuthService;
   let res: jest.Mocked<Pick<Response, 'cookie' | 'clearCookie'>>;
 
@@ -85,6 +88,7 @@ describe('AuthService', () => {
       create: jest.fn((t) => t as RefreshToken),
     } as never;
     users = { findByEmailWithPassword: jest.fn() };
+    accessTokens = { sign: jest.fn().mockResolvedValue('access-token') };
     res = { cookie: jest.fn(), clearCookie: jest.fn() } as never;
 
     const config = {
@@ -93,6 +97,7 @@ describe('AuthService', () => {
     service = new AuthService(
       users as unknown as UsersService,
       jwt,
+      accessTokens as unknown as AccessTokenService,
       config,
       repo as unknown as Repository<RefreshToken>,
     );
@@ -152,13 +157,13 @@ describe('AuthService', () => {
         name: 'U',
         role: Role.USER,
       });
-      const access = jwt.verify(result.access_token, {
-        secret: CONFIG.JWT_ACCESS_SECRET as string,
-      });
-      expect(access).toMatchObject({ sub: 1, role: Role.USER });
+      expect(result.access_token).toBe('access-token');
+      const [claims, audience] = accessTokens.sign.mock.calls[0];
+      expect(claims).toMatchObject({ sub: '1', role: Role.USER });
+      expect(audience).toBe(DEVELOPER_AUDIENCE);
 
       const saved = repo.save.mock.calls[0][0] as RefreshToken;
-      expect(saved.familyId).toBe(access.sid);
+      expect(saved.familyId).toBe(claims.sid);
       expect(saved.userAgent).toBe('Firefox');
       expect(saved.ip).toBe('10.0.0.1');
       expect(saved.jtiHash).toMatch(/^[0-9a-f]{64}$/);

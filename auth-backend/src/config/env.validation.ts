@@ -1,4 +1,5 @@
 import * as Joi from 'joi';
+import { DURATION_PATTERN } from './duration';
 
 /**
  * Every environment variable the API reads, validated at startup.
@@ -20,17 +21,32 @@ export const envValidationSchema = Joi.object({
   DB_PASSWORD: Joi.string().allow('').required(),
   DB_NAME: Joi.string().required(),
 
-  // Access and refresh tokens are signed with different secrets so that a
-  // leaked access-token secret cannot be used to mint refresh tokens.
-  JWT_ACCESS_SECRET: Joi.string().min(32).required(),
+  // Public URL of this API, put in every access token as its issuer (`iss`).
+  // Must be set in production, where the local default would be wrong.
+  ISSUER_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .pattern(/[^/]$/, 'no trailing slash')
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.required(),
+      otherwise: Joi.string().default('http://localhost:3000'),
+    }),
+
+  // Access tokens are signed with key pairs stored in the database. This
+  // secret encrypts their private halves; changing it makes them unreadable.
+  KEY_ENCRYPTION_SECRET: Joi.string().min(32).required(),
+  // Refresh tokens are only ever read by this API, so they use a secret.
   JWT_REFRESH_SECRET: Joi.string()
     .min(32)
     .required()
-    .invalid(Joi.ref('JWT_ACCESS_SECRET'))
+    .invalid(Joi.ref('KEY_ENCRYPTION_SECRET'))
     .messages({
-      'any.invalid': 'JWT_REFRESH_SECRET must differ from JWT_ACCESS_SECRET',
+      'any.invalid':
+        'JWT_REFRESH_SECRET must differ from KEY_ENCRYPTION_SECRET',
     }),
-  JWT_ACCESS_TTL: Joi.string().default('15m'),
+  JWT_ACCESS_TTL: Joi.string()
+    .pattern(DURATION_PATTERN, 'a duration such as 15m')
+    .default('15m'),
   JWT_REFRESH_TTL_DAYS: Joi.number().integer().min(1).default(7),
   // A rotated refresh token presented again within this many seconds is only
   // rejected (usually two tabs refreshing at once). After that, reuse is
