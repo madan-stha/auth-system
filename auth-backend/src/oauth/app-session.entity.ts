@@ -41,6 +41,10 @@ export class AppSession {
   @Column({ length: 64 })
   tokenHash: string;
 
+  // Granted scopes, separated by spaces
+  @Column({ length: 100, default: '' })
+  scope: string;
+
   @Column()
   startedAt: Date;
 

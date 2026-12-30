@@ -31,6 +31,7 @@ describe('Swagger docs (e2e)', () => {
     expect(Object.keys(body.paths).sort()).toEqual([
       '/',
       '/.well-known/jwks.json',
+      '/.well-known/openid-configuration',
       '/applications',
       '/applications/{clientId}',
       '/applications/{clientId}/rotate-secret',
@@ -45,6 +46,7 @@ describe('Swagger docs (e2e)', () => {
       '/oauth/authorize',
       '/oauth/revoke',
       '/oauth/token',
+      '/oauth/userinfo',
       '/users/me',
       '/users/register',
       '/users/summary',

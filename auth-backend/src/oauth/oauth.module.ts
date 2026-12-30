@@ -9,8 +9,10 @@ import { AuthorizationCode } from './authorization-code.entity';
 import { AuthorizationCodesService } from './authorization-codes.service';
 import { AuthorizeController } from './authorize.controller';
 import { ClientAuthenticator } from './client-authenticator';
+import { DiscoveryController } from './discovery.controller';
 import { RevokeController } from './revoke.controller';
 import { TokenController } from './token.controller';
+import { UserInfoController } from './userinfo.controller';
 
 @Module({
   imports: [
@@ -19,7 +21,13 @@ import { TokenController } from './token.controller';
     AppUsersModule,
     KeysModule,
   ],
-  controllers: [AuthorizeController, TokenController, RevokeController],
+  controllers: [
+    AuthorizeController,
+    TokenController,
+    RevokeController,
+    UserInfoController,
+    DiscoveryController,
+  ],
   providers: [
     AuthorizationCodesService,
     AppSessionsService,

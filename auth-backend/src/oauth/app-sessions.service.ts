@@ -22,6 +22,7 @@ const newToken = (family: string) =>
 export interface SessionStart {
   user: AppUser;
   sessionId: string;
+  scope: string;
   userAgent: string | null;
   ip: string | null;
 }
@@ -29,6 +30,8 @@ export interface SessionStart {
 export interface ActiveSession {
   user: AppUser;
   sessionId: string;
+  scope: string;
+  startedAt: Date;
   refreshToken: string;
 }
 
@@ -59,6 +62,7 @@ export class AppSessionsService {
         user: { id: login.user.id },
         tokenFamily,
         tokenHash: hashToken(refreshToken),
+        scope: login.scope,
         startedAt: now,
         lastActiveAt: now,
         expiresAt: new Date(now.getTime() + this.lifetimeMs),
@@ -67,7 +71,13 @@ export class AppSessionsService {
         ip: login.ip,
       }),
     );
-    return { user: login.user, sessionId: login.sessionId, refreshToken };
+    return {
+      user: login.user,
+      sessionId: login.sessionId,
+      scope: login.scope,
+      startedAt: now,
+      refreshToken,
+    };
   }
 
   /**
@@ -121,6 +131,8 @@ export class AppSessionsService {
     return {
       user: session.user,
       sessionId: session.publicId,
+      scope: session.scope,
+      startedAt: session.startedAt,
       refreshToken: next,
     };
   }
@@ -132,6 +144,22 @@ export class AppSessionsService {
   async endByToken(app: Application, refreshToken: string): Promise<void> {
     const session = await this.find(app, refreshToken);
     if (session) await this.end(session.publicId);
+  }
+
+  /** A session of the app that hasn't ended, with its user. */
+  async findActive(
+    sessionId: string,
+    clientId: string,
+  ): Promise<AppSession | null> {
+    return this.sessionsRepo.findOne({
+      where: {
+        publicId: sessionId,
+        revokedAt: IsNull(),
+        expiresAt: MoreThan(new Date()),
+        user: { application: { clientId } },
+      },
+      relations: { user: true },
+    });
   }
 
   async end(sessionId: string): Promise<void> {

@@ -7,6 +7,7 @@ import { AppUser } from '../app-users/app-user.entity';
 import { Application } from '../applications/application.entity';
 import { AppSessionsService, SessionStart } from './app-sessions.service';
 import { AuthorizationCode } from './authorization-code.entity';
+import { AuthorizeRequest } from './authorize-request';
 import { OAuthError } from './oauth-error';
 
 export const CODE_LIFETIME_MS = 60_000;
@@ -25,20 +26,20 @@ export class AuthorizationCodesService {
 
   /** Creates a code for a user who has just logged in to an app. */
   async issue(
-    app: Application,
     user: AppUser,
-    redirectUri: string,
-    codeChallenge: string,
+    request: AuthorizeRequest,
     browser: { userAgent?: string; ip?: string },
   ): Promise<string> {
     const code = randomBytes(32).toString('base64url');
     await this.codesRepo.save(
       this.codesRepo.create({
         codeHash: sha256(code).digest('hex'),
-        application: { id: app.id },
+        application: { id: request.app.id },
         user: { id: user.id },
-        redirectUri,
-        codeChallenge,
+        redirectUri: request.redirectUri,
+        codeChallenge: request.codeChallenge,
+        scope: request.scope,
+        nonce: request.nonce ?? null,
         sessionId: randomUUID(),
         userAgent: browser.userAgent?.slice(0, 255) ?? null,
         ip: browser.ip?.slice(0, 45) ?? null,
@@ -50,8 +51,9 @@ export class AuthorizationCodesService {
   }
 
   /**
-   * Exchanges a code for the login it stands for. Any attempt by the right app uses the
-   * code up, even a failed one, so a stolen code can't be tried repeatedly.
+   * Exchanges a code for the login it stands for. Any attempt by the right
+   * app uses the code up, even a failed one, so a stolen code can't be tried
+   * repeatedly.
    * Another app's attempt doesn't touch it. A second attempt also ends the
    * session that the first one started, since the code may have been stolen.
    */
@@ -60,7 +62,7 @@ export class AuthorizationCodesService {
     code: string,
     redirectUri: string,
     codeVerifier: string,
-  ): Promise<SessionStart> {
+  ): Promise<SessionStart & { nonce: string | null }> {
     // The app gets one message for every failure; the reason isn't its business
     const invalid = new OAuthError(
       'invalid_grant',
@@ -95,6 +97,8 @@ export class AuthorizationCodesService {
     return {
       user: found.user,
       sessionId: found.sessionId,
+      scope: found.scope,
+      nonce: found.nonce,
       userAgent: found.userAgent,
       ip: found.ip,
     };

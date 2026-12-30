@@ -81,6 +81,12 @@ export class AuthorizeController {
   @ApiQuery({ name: 'code_challenge', description: 'PKCE challenge' })
   @ApiQuery({ name: 'code_challenge_method', enum: ['S256'] })
   @ApiQuery({ name: 'state', required: false, description: 'Returned as sent' })
+  @ApiQuery({
+    name: 'scope',
+    required: false,
+    description: 'openid, email, profile',
+  })
+  @ApiQuery({ name: 'nonce', required: false })
   @ApiQuery({ name: 'prompt', required: false, enum: ['create', 'none'] })
   @ApiProduces('text/html')
   @ApiResponse({ status: 200, description: 'The login or sign-up page' })
@@ -176,13 +182,10 @@ export class AuthorizeController {
     request: AuthorizeRequest,
     user: AppUser,
   ): Promise<void> {
-    const code = await this.codes.issue(
-      request.app,
-      user,
-      request.redirectUri,
-      request.codeChallenge,
-      { userAgent: req.get('user-agent'), ip: req.ip },
-    );
+    const code = await this.codes.issue(user, request, {
+      userAgent: req.get('user-agent'),
+      ip: req.ip,
+    });
     res.setHeader('Cache-Control', 'no-store').redirect(
       303,
       withParams(request.redirectUri, {

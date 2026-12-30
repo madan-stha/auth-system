@@ -23,6 +23,15 @@ export function setupSwagger(app: INestApplication): void {
       { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
       'access-token',
     )
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: "Access token of an app's user, from /oauth/token",
+      },
+      'app-access-token',
+    )
     .addBasicAuth(
       {
         type: 'http',
