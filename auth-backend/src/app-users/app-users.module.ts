@@ -9,5 +9,6 @@ import { AppUsersService } from './app-users.service';
   imports: [TypeOrmModule.forFeature([AppUser]), ApplicationsModule],
   controllers: [AppUsersController],
   providers: [AppUsersService],
+  exports: [AppUsersService],
 })
 export class AppUsersModule {}

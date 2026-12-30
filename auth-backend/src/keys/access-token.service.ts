@@ -14,7 +14,8 @@ export const DEVELOPER_AUDIENCE = 'auth-system';
 @Injectable()
 export class AccessTokenService {
   private readonly issuer: string;
-  private readonly expiresIn: number;
+  /** Lifetime of the tokens in seconds. */
+  readonly expiresIn: number;
 
   constructor(
     config: ConfigService,
