@@ -239,8 +239,8 @@ Expired refresh tokens are deleted by an hourly background job. Revoked tokens a
 
 See **[ROADMAP.md](ROADMAP.md)** for the full plan. Coming next:
 
-- Dockerfiles and a full-stack Docker Compose setup
-- A hosted demo
+- **Version 2: login for any app.** Developers will register their apps and use Auth System as a hosted login for their own users (OAuth 2.0 / OpenID Connect).
+- Docker setup and a hosted demo
 
 ## Author
 
