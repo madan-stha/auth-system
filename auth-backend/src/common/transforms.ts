@@ -14,3 +14,7 @@ export const TrimOrUndefined = () =>
   Transform(({ value }) =>
     typeof value === 'string' ? value.trim() || undefined : value,
   );
+
+/** Trims surrounding whitespace; a blank string stays "", so it can be rejected. */
+export const Trim = () =>
+  Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));

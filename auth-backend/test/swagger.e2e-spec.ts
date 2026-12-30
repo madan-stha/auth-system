@@ -30,6 +30,9 @@ describe('Swagger docs (e2e)', () => {
     expect(body.openapi).toMatch(/^3\./);
     expect(Object.keys(body.paths).sort()).toEqual([
       '/',
+      '/applications',
+      '/applications/{clientId}',
+      '/applications/{clientId}/rotate-secret',
       '/auth/login',
       '/auth/logout',
       '/auth/logout-all',

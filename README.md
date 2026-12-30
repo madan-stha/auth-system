@@ -29,6 +29,7 @@ A full stack **JWT authentication** reference project: a **NestJS** API with sho
 - **`409 Conflict` for duplicate emails**, safe under concurrent sign-ups
 - **Consistent errors**: every error is `{ statusCode, error, message, path, timestamp }`, and internal details are never exposed
 - **Role-based access control**: `user` and `admin` roles carried in the access token, with a `@Roles()` decorator and `RolesGuard` (`403` for other roles)
+- **App registration** (version 2, in progress): developers register their apps and get a `client_id` and a client secret, which is shown once and stored only as a hash. Each developer can reach only their own apps.
 - **Rate limiting** per IP on every route, with a much stricter limit on login and sign-up against password guessing (`429`)
 - **Security headers** with `helmet`
 - **End-to-end tests** for the full auth flow, running against an in-memory database
@@ -99,6 +100,14 @@ Interactive docs (Swagger UI) are served at **http://localhost:3000/api/docs** w
 | `DELETE` | `/auth/sessions/:id` | Bearer | Ends one session (e.g. a lost phone); `404` if it is not yours |
 | `GET` | `/users/me` | Bearer | The signed-in user's profile |
 | `GET` | `/users/summary` | Bearer, **admin** | Account statistics: users, admins, new sign-ups, active sessions |
+| `POST` | `/applications` | Bearer | Register an app `{ name, redirectUrls? }`. Returns the `clientSecret` once. |
+| `GET` | `/applications` | Bearer | Your apps |
+| `GET` | `/applications/:clientId` | Bearer | One of your apps; `404` if it is not yours |
+| `PATCH` | `/applications/:clientId` | Bearer | Change `name` or `redirectUrls` |
+| `POST` | `/applications/:clientId/rotate-secret` | Bearer | Replace the client secret; the old one stops working at once |
+| `DELETE` | `/applications/:clientId` | Bearer | Delete the app |
+
+Redirect URLs must use `https`, except on `localhost`, and may not contain wildcards, fragments or credentials.
 
 ### Error responses
 Every error uses the same format:
@@ -129,6 +138,7 @@ auth-system/
 │   ├── src/database/             TypeORM config, migrations, seed script
 │   ├── src/auth/                 login, refresh, logout, JWT strategy + guard, token cleanup job
 │   ├── src/users/                user entity, register, profile
+│   ├── src/applications/         apps registered by developers, client secrets, redirect URLs
 │   ├── src/common/               exception filter, input transforms
 │   ├── docker-compose.yml        local MySQL (+ optional Adminer)
 │   └── .env.example

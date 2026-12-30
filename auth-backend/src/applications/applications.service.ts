@@ -1,0 +1,113 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { createHash, randomBytes } from 'crypto';
+import { FindOptionsWhere, Repository } from 'typeorm';
+import { Application } from './application.entity';
+import {
+  ApplicationResponseDto,
+  ApplicationWithSecretDto,
+  CreateApplicationDto,
+  UpdateApplicationDto,
+} from './dto/application.dto';
+
+/**
+ * Client secrets are 256 random bits, so a fast hash is enough: unlike a
+ * password there is nothing to guess.
+ */
+export function hashClientSecret(secret: string): string {
+  return createHash('sha256').update(secret).digest('hex');
+}
+
+const newClientId = () => `app_${randomBytes(12).toString('hex')}`;
+const newClientSecret = () => `secret_${randomBytes(32).toString('base64url')}`;
+
+/** Only these fields leave the API: no internal id, owner or secret hash. */
+function toResponse(app: Application): ApplicationResponseDto {
+  return {
+    clientId: app.clientId,
+    name: app.name,
+    redirectUrls: app.redirectUrls,
+    createdAt: app.createdAt,
+    updatedAt: app.updatedAt,
+  };
+}
+
+/**
+ * Manages a developer's apps. Every query is limited to the owner, so another
+ * developer's app is answered with 404, the same as one that doesn't exist.
+ */
+@Injectable()
+export class ApplicationsService {
+  constructor(
+    @InjectRepository(Application)
+    private readonly appsRepo: Repository<Application>,
+  ) {}
+
+  async create(
+    ownerId: number,
+    dto: CreateApplicationDto,
+  ): Promise<ApplicationWithSecretDto> {
+    const clientSecret = newClientSecret();
+    const app = await this.appsRepo.save(
+      this.appsRepo.create({
+        clientId: newClientId(),
+        clientSecretHash: hashClientSecret(clientSecret),
+        name: dto.name,
+        redirectUrls: dto.redirectUrls ?? [],
+        owner: { id: ownerId },
+      }),
+    );
+    return { ...toResponse(app), clientSecret };
+  }
+
+  async list(ownerId: number): Promise<ApplicationResponseDto[]> {
+    const apps = await this.appsRepo.find({
+      where: { owner: { id: ownerId } },
+      order: { id: 'ASC' },
+    });
+    return apps.map(toResponse);
+  }
+
+  async get(ownerId: number, clientId: string) {
+    const app = await this.appsRepo.findOne({
+      where: this.owned(ownerId, clientId),
+    });
+    if (!app) throw new NotFoundException('Application not found');
+    return toResponse(app);
+  }
+
+  async update(ownerId: number, clientId: string, dto: UpdateApplicationDto) {
+    const changes: Partial<Application> = {};
+    if (dto.name !== undefined) changes.name = dto.name;
+    if (dto.redirectUrls !== undefined) changes.redirectUrls = dto.redirectUrls;
+
+    if (Object.keys(changes).length > 0) {
+      await this.appsRepo.update(this.owned(ownerId, clientId), changes);
+    }
+    return this.get(ownerId, clientId);
+  }
+
+  /** Replaces the client secret. The old one stops working immediately. */
+  async rotateSecret(
+    ownerId: number,
+    clientId: string,
+  ): Promise<ApplicationWithSecretDto> {
+    const clientSecret = newClientSecret();
+    await this.appsRepo.update(this.owned(ownerId, clientId), {
+      clientSecretHash: hashClientSecret(clientSecret),
+    });
+    return { ...(await this.get(ownerId, clientId)), clientSecret };
+  }
+
+  async remove(ownerId: number, clientId: string): Promise<void> {
+    const result = await this.appsRepo.delete(this.owned(ownerId, clientId));
+    if (!result.affected) throw new NotFoundException('Application not found');
+  }
+
+  private owned(
+    ownerId: number,
+    clientId: string,
+  ): FindOptionsWhere<Application> {
+    return { clientId, owner: { id: ownerId } };
+  }
+}
