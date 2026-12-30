@@ -115,9 +115,9 @@ Let any app send its users to a hosted login page and get tokens back, following
 - [x] `GET /oauth/authorize`: validate the client, exact redirect URL, `state` and PKCE challenge (S256)
 - [x] Hosted login and sign-up pages that show the app's name
 - [x] Short-lived, single-use authorization codes, stored hashed
-- [ ] `POST /oauth/token`: exchange a code or refresh token for tokens
+- [x] `POST /oauth/token`: exchange a code or refresh token for tokens
 - [ ] ID token with `nonce`, a `/oauth/userinfo` endpoint and an OpenID discovery document
-- [ ] Refresh rotation, reuse detection and sessions working per app
+- [x] Refresh rotation, reuse detection and sessions working per app
 - [ ] Per-app logout and allowed browser origins (CORS)
 - [x] Tests for replayed codes, wrong PKCE verifier and unregistered redirect URLs
 
