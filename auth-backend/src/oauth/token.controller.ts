@@ -24,6 +24,7 @@ import { ActiveSession, AppSessionsService } from './app-sessions.service';
 import { AuthorizationCodesService } from './authorization-codes.service';
 import { ClientAuthenticator, Params } from './client-authenticator';
 import { OAuthError, OAuthErrorFilter, singleParam } from './oauth-error';
+import { hasScope, userClaims } from './scopes';
 
 class TokenRequestDto {
   @ApiProperty({ enum: ['authorization_code', 'refresh_token'] })
@@ -66,6 +67,14 @@ class TokenResponseDto {
     description: 'Works once: every refresh returns a new one to store',
   })
   refresh_token: string;
+
+  @ApiPropertyOptional({ example: 'openid email profile' })
+  scope?: string;
+
+  @ApiPropertyOptional({
+    description: 'With the openid scope: a signed statement of who logged in',
+  })
+  id_token?: string;
 }
 
 class OAuthErrorDto {
@@ -76,7 +85,7 @@ class OAuthErrorDto {
   error_description: string;
 }
 
-/** Exchanges a one-time code or a refresh token for tokens. Called by the app's backend. */
+/** Exchanges a code or refresh token for tokens. Called by the app's backend. */
 @ApiTags('oauth')
 @UseFilters(OAuthErrorFilter)
 @Controller('oauth/token')
@@ -113,7 +122,7 @@ export class TokenController {
 
     switch (required('grant_type')) {
       case 'authorization_code':
-        return this.respond(app, await this.redeemCode(app, required));
+        return this.redeemCode(app, required);
       case 'refresh_token':
         return this.respond(
           app,
@@ -130,7 +139,7 @@ export class TokenController {
   private async redeemCode(
     app: Application,
     required: (name: string) => string,
-  ): Promise<ActiveSession> {
+  ): Promise<TokenResponseDto> {
     const code = required('code');
     const redirectUri = required('redirect_uri');
     const verifier = required('code_verifier');
@@ -141,23 +150,42 @@ export class TokenController {
       );
     }
 
-    return this.sessions.start(
-      await this.codes.redeem(app, code, redirectUri, verifier),
-    );
+    const login = await this.codes.redeem(app, code, redirectUri, verifier);
+    return this.respond(app, await this.sessions.start(login), login.nonce);
   }
 
   private async respond(
     app: Application,
-    { user, sessionId, refreshToken }: ActiveSession,
+    { user, sessionId, scope, startedAt, refreshToken }: ActiveSession,
+    nonce: string | null = null,
   ): Promise<TokenResponseDto> {
+    const sub = user.publicId;
     return {
       access_token: await this.accessTokens.sign(
-        { sub: user.publicId, client_id: app.clientId, sid: sessionId },
+        {
+          sub,
+          client_id: app.clientId,
+          sid: sessionId,
+          ...(scope && { scope }),
+        },
         app.clientId,
       ),
       token_type: 'Bearer',
       expires_in: this.accessTokens.expiresIn,
       refresh_token: refreshToken,
+      ...(scope && { scope }),
+      ...(hasScope(scope, 'openid') && {
+        id_token: await this.accessTokens.signIdToken(
+          {
+            sub,
+            sid: sessionId,
+            auth_time: Math.floor(startedAt.getTime() / 1000),
+            ...(nonce !== null && { nonce }),
+            ...userClaims(user, scope),
+          },
+          app.clientId,
+        ),
+      }),
     };
   }
 }

@@ -1,5 +1,6 @@
 import { Application } from '../applications/application.entity';
 import { OAuthError, singleParam } from './oauth-error';
+import { grantScopes } from './scopes';
 
 /** A login request whose app and return address have been checked. */
 export interface AuthorizeRequest {
@@ -7,6 +8,9 @@ export interface AuthorizeRequest {
   redirectUri: string;
   state?: string;
   codeChallenge: string;
+  /** Granted scopes, separated by spaces. */
+  scope: string;
+  nonce?: string;
   /** Show the sign-up form instead of the login form. */
   signUp: boolean;
   /** The checked parameters, to carry through the login form. */
@@ -85,6 +89,11 @@ export async function parseAuthorizeRequest(
         'code_challenge_method must be S256',
       );
     }
+    const scope = grantScopes(singleParam(query, 'scope'));
+    const nonce = singleParam(query, 'nonce');
+    if (nonce && nonce.length > 512) {
+      throw new OAuthError('invalid_request', 'nonce is too long');
+    }
     const prompt = singleParam(query, 'prompt')?.split(' ') ?? [];
     if (prompt.includes('none')) {
       // There is no shared login session yet, so the user must always act
@@ -96,6 +105,8 @@ export async function parseAuthorizeRequest(
       redirectUri,
       state,
       codeChallenge,
+      scope,
+      nonce,
       signUp: prompt.includes('create'),
       params: {
         response_type: 'code',
@@ -104,6 +115,8 @@ export async function parseAuthorizeRequest(
         code_challenge: codeChallenge,
         code_challenge_method: 'S256',
         ...(state !== undefined && { state }),
+        ...(scope && { scope }),
+        ...(nonce !== undefined && { nonce }),
       },
     };
   } catch (err) {
