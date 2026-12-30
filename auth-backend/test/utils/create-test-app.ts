@@ -5,6 +5,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from '../../src/app.controller';
 import { AppService } from '../../src/app.service';
 import { AuthModule } from '../../src/auth/auth.module';
+import { Application } from '../../src/applications/application.entity';
+import { ApplicationsModule } from '../../src/applications/applications.module';
 import { UsersModule } from '../../src/users/users.module';
 import { User } from '../../src/users/user.entity';
 import { RefreshToken } from '../../src/auth/refresh-token.entity';
@@ -54,7 +56,7 @@ export async function createTestApp(
       }),
       TypeOrmModule.forRoot({
         type: 'sqljs',
-        entities: [User, RefreshToken],
+        entities: [User, RefreshToken, Application],
         synchronize: true,
         dropSchema: true,
         // Fail fast on schema errors instead of retrying until timeout
@@ -63,6 +65,7 @@ export async function createTestApp(
       RateLimitModule,
       UsersModule,
       AuthModule,
+      ApplicationsModule,
     ],
     controllers: [AppController],
     providers: [AppService],

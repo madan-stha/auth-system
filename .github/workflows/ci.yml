@@ -123,6 +123,18 @@ jobs:
           status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/users/me -H "Authorization: Bearer $token")
           echo "/users/me as demo -> $status"; test "$status" = 200
 
+          status=$(curl -s -o app.json -w '%{http_code}' -X POST http://localhost:3000/applications \
+            -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+            -d '{"name":"Smoke test","redirectUrls":["https://shop.example/callback"]}')
+          echo "register app -> $status"; test "$status" = 201
+          client_id=$(node -p "require('./app.json').clientId")
+          status=$(curl -s -o app.json -w '%{http_code}' -X PATCH "http://localhost:3000/applications/$client_id" \
+            -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"name":"Renamed"}')
+          echo "rename app -> $status"; test "$status" = 200
+          test "$(node -p "const a = require('./app.json'); a.name + ' ' + a.redirectUrls[0]")" = "Renamed https://shop.example/callback"
+          status=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "http://localhost:3000/applications/$client_id" -H "Authorization: Bearer $token")
+          echo "delete app -> $status"; test "$status" = 204
+
           status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/users/summary -H "Authorization: Bearer $token")
           echo "/users/summary as demo -> $status"; test "$status" = 403
 
