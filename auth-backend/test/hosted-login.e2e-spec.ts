@@ -226,7 +226,7 @@ describe('Hosted login (e2e)', () => {
       ]) {
         expect(res.status).toBe(400);
         expect(res.headers.location).toBeUndefined();
-        expect(res.text).toContain("Can't log in");
+        expect(res.text).toContain('Can&#39;t log in');
       }
     });
 
