@@ -33,6 +33,7 @@ A full stack **JWT authentication** reference project: a **NestJS** API with sho
 - **Separate users per app** (version 2, in progress): the same email in two apps is two unrelated users with their own passwords, kept apart from developer accounts
 - **Public-key access tokens** (RS256): anyone can verify a token with the keys at `/.well-known/jwks.json`, but only this API can create one. Private keys are encrypted in the database and can be rotated without logging anyone out.
 - **Hosted login** (version 2, in progress): apps send their users to a login page on this server and get them back with a one-time code (OAuth 2.0 authorization code flow with PKCE). The app never sees a password. Users stay logged in through rotating refresh tokens, and a stolen one ends its session.
+- **OpenID Connect**: apps can connect with a standard login library, which configures itself from `/.well-known/openid-configuration`. Tested with [`openid-client`](https://github.com/panva/openid-client).
 - **Rate limiting** per IP on every route, with a much stricter limit on login and sign-up against password guessing (`429`)
 - **Security headers** with `helmet`
 - **End-to-end tests** for the full auth flow, running against an in-memory database
@@ -105,14 +106,36 @@ A planned rotation publishes the new key 10 minutes before it signs anything, so
 
 ### Hosted login
 
-How a registered app logs its users in:
+Most apps should use an OpenID Connect library and give it three things: the issuer (`ISSUER_URL`), the `client_id` and the client secret. The library does the rest. With `openid-client` in Node.js:
+
+```js
+const config = await client.discovery(new URL(ISSUER_URL), CLIENT_ID, CLIENT_SECRET);
+const verifier = client.randomPKCECodeVerifier();   // keep in the user's session
+const loginUrl = client.buildAuthorizationUrl(config, {
+  redirect_uri: 'https://myshop.example/callback',
+  scope: 'openid email profile',
+  code_challenge: await client.calculatePKCECodeChallenge(verifier),
+  code_challenge_method: 'S256',
+});
+// Redirect the user to loginUrl. When they come back to the callback:
+const tokens = await client.authorizationCodeGrant(config, callbackUrl, { pkceCodeVerifier: verifier });
+const user = tokens.claims();                       // { sub, email, name, ... }
+```
+
+| Scope | Gives the app |
+|---|---|
+| `openid` | An ID token and access to `/oauth/userinfo`, with the user's id (`sub`) |
+| `email` | `email`, and `email_verified` (always `false` until email verification exists) |
+| `profile` | `name`, if the user entered one |
+
+What happens underneath, or how to do it without a library:
 
 1. The app creates a random `code_verifier` and sends the browser to:
    ```
    /oauth/authorize?response_type=code&client_id=app_...&redirect_uri=https://myshop.example/callback
      &state=RANDOM&code_challenge=BASE64URL_SHA256_OF_VERIFIER&code_challenge_method=S256
    ```
-   Add `prompt=create` to open the sign-up form first.
+   Add `scope` to ask for user details, and `prompt=create` to open the sign-up form first.
 2. The user logs in or signs up on the hosted page, then returns to `redirect_uri` with `code`, `state` and `iss`. The app checks that `state` is the value it sent.
 3. The app's backend exchanges the code within a minute:
    ```bash
@@ -131,7 +154,7 @@ How a registered app logs its users in:
    curl http://localhost:3000/oauth/revoke -u "$CLIENT_ID:$CLIENT_SECRET" -d token="$REFRESH_TOKEN"
    ```
 
-A code works once, only for the app it was issued to, and only with the right `code_verifier`. If a code or a refresh token is used a second time, it may have been stolen, so the session ends. As above, a refresh token repeated within `REFRESH_REUSE_GRACE_SECONDS` is only refused. ID tokens and support for apps without a backend are [coming next](https://github.com/madan-stha/auth-system/issues/21).
+A code works once, only for the app it was issued to, and only with the right `code_verifier`. If a code or a refresh token is used a second time, it may have been stolen, so the session ends. As above, a refresh token repeated within `REFRESH_REUSE_GRACE_SECONDS` is only refused. Support for apps without a backend is [coming next](https://github.com/madan-stha/auth-system/issues/21).
 
 ## API
 
@@ -151,6 +174,8 @@ Interactive docs (Swagger UI) are served at **http://localhost:3000/api/docs** w
 | `GET` | `/.well-known/jwks.json` | – | Public keys that verify access tokens |
 | `GET` | `/oauth/authorize` | – | Hosted login page for a registered app |
 | `POST` | `/oauth/token` | Client id and secret | Exchange a one-time code or a refresh token for new tokens |
+| `GET` | `/oauth/userinfo` | App user's token | The user's id and, depending on the scopes, email and name |
+| `GET` | `/.well-known/openid-configuration` | – | OpenID Connect discovery |
 | `POST` | `/oauth/revoke` | Client id and secret | End a user's session in the app |
 | `POST` | `/applications` | Bearer | Register an app `{ name, redirectUrls? }`. Returns the `clientSecret` once. |
 | `GET` | `/applications` | Bearer | Your apps |
