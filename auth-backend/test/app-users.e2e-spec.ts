@@ -59,8 +59,8 @@ describe('App users (e2e)', () => {
     const { id, appUrl } = await createApp(alice);
     const user = await appUsers.register(id, email, password);
     await http.get(`${appUrl}/users`).expect(401);
-    await http.get(`${appUrl}/users/${user.id}`).expect(401);
-    await http.delete(`${appUrl}/users/${user.id}`).expect(401);
+    await http.get(`${appUrl}/users/${user.publicId}`).expect(401);
+    await http.delete(`${appUrl}/users/${user.publicId}`).expect(401);
   });
 
   describe('separation between apps', () => {
@@ -69,7 +69,7 @@ describe('App users (e2e)', () => {
       const second = await createApp(alice);
       const a = await appUsers.register(first.id, email, 'First-passw0rd');
       const b = await appUsers.register(second.id, email, 'Second-passw0rd');
-      expect(a.id).not.toBe(b.id);
+      expect(a.publicId).not.toBe(b.publicId);
 
       const hashOf = async (publicId: string) =>
         (
@@ -78,19 +78,19 @@ describe('App users (e2e)', () => {
             select: { id: true, password: true },
           })
         ).password;
-      expect(await bcrypt.compare('First-passw0rd', await hashOf(a.id))).toBe(
-        true,
-      );
-      expect(await bcrypt.compare('First-passw0rd', await hashOf(b.id))).toBe(
-        false,
-      );
+      expect(
+        await bcrypt.compare('First-passw0rd', await hashOf(a.publicId)),
+      ).toBe(true);
+      expect(
+        await bcrypt.compare('First-passw0rd', await hashOf(b.publicId)),
+      ).toBe(false);
 
       await http
-        .delete(`${first.appUrl}/users/${a.id}`)
+        .delete(`${first.appUrl}/users/${a.publicId}`)
         .set('Authorization', alice)
         .expect(204);
       const left = await list(second.appUrl, alice).expect(200);
-      expect(left.body.users.map((u) => u.id)).toEqual([b.id]);
+      expect(left.body.users.map((u) => u.id)).toEqual([b.publicId]);
     });
 
     it('allows an email only once per app, even for simultaneous sign-ups', async () => {
@@ -111,7 +111,7 @@ describe('App users (e2e)', () => {
       const first = await createApp(alice);
       const second = await createApp(alice);
       const user = await appUsers.register(first.id, email, password);
-      const wrongUrl = `${second.appUrl}/users/${user.id}`;
+      const wrongUrl = `${second.appUrl}/users/${user.publicId}`;
       await http.get(wrongUrl).set('Authorization', alice).expect(404);
       await http.delete(wrongUrl).set('Authorization', alice).expect(404);
       expect((await list(first.appUrl, alice)).body.total).toBe(1);
@@ -130,7 +130,7 @@ describe('App users (e2e)', () => {
   it("answers 404 for another developer's users and changes nothing", async () => {
     const { id, appUrl } = await createApp(alice);
     const user = await appUsers.register(id, email, password);
-    const userUrl = `${appUrl}/users/${user.id}`;
+    const userUrl = `${appUrl}/users/${user.publicId}`;
 
     await list(appUrl, bob).expect(404);
     await http.get(userUrl).set('Authorization', bob).expect(404);
@@ -144,14 +144,14 @@ describe('App users (e2e)', () => {
       const { id, appUrl } = await createApp(alice);
       const user = await appUsers.register(id, email, password, 'Sam');
       const expected = {
-        id: user.id,
+        id: user.publicId,
         email,
         name: 'Sam',
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
       };
       const one = await http
-        .get(`${appUrl}/users/${user.id}`)
+        .get(`${appUrl}/users/${user.publicId}`)
         .set('Authorization', alice)
         .expect(200);
       expect(one.body).toEqual(expected);
@@ -201,8 +201,8 @@ describe('App users (e2e)', () => {
     const { id, appUrl } = await createApp(alice);
     const user = await appUsers.register(id, email, password);
     await http.delete(appUrl).set('Authorization', alice).expect(204);
-    expect(await db.getRepository(AppUser).countBy({ publicId: user.id })).toBe(
-      0,
-    );
+    expect(
+      await db.getRepository(AppUser).countBy({ publicId: user.publicId }),
+    ).toBe(0);
   });
 });

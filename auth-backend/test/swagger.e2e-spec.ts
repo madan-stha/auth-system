@@ -42,6 +42,8 @@ describe('Swagger docs (e2e)', () => {
       '/auth/refresh',
       '/auth/sessions',
       '/auth/sessions/{id}',
+      '/oauth/authorize',
+      '/oauth/token',
       '/users/me',
       '/users/register',
       '/users/summary',
