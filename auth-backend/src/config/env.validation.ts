@@ -20,6 +20,8 @@ export const envValidationSchema = Joi.object({
   DB_USERNAME: Joi.string().required(),
   DB_PASSWORD: Joi.string().allow('').required(),
   DB_NAME: Joi.string().required(),
+  // Needed when the database is on another machine
+  DB_SSL: Joi.boolean().default(false),
 
   // Public URL of this API, put in every access token as its issuer (`iss`).
   // Must be set in production, where the local default would be wrong.

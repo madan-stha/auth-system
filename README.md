@@ -300,6 +300,7 @@ Expired refresh tokens are deleted by an hourly background job. Revoked tokens a
 | `CORS_ORIGIN` | ✅ | – | Allowed client origins, comma-separated |
 | `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | ✅ | – | MySQL credentials |
 | `DB_HOST`, `DB_PORT` | | `127.0.0.1`, `3306` | MySQL host and port |
+| `DB_SSL` | | `false` | Set to `true` if MySQL runs on another machine. Encrypts the connection and checks the server's certificate |
 | `ISSUER_URL` | in production | `http://localhost:3000` | Public URL of the API, without a trailing slash; the tokens' `iss` |
 | `KEY_ENCRYPTION_SECRET` | ✅ | – | At least 32 characters. Encrypts the private signing keys; back it up |
 | `JWT_REFRESH_SECRET` | ✅ | – | At least 32 characters, different from `KEY_ENCRYPTION_SECRET` |
