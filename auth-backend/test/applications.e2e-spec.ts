@@ -74,7 +74,10 @@ describe('Applications (e2e)', () => {
         clientId: expect.stringMatching(/^app_[0-9a-f]{24}$/),
         clientSecret: expect.stringMatching(/^secret_[\w-]{43}$/),
         name: 'My Shop',
+        type: 'confidential',
         redirectUrls: [callback],
+        postLogoutRedirectUrls: [],
+        allowedOrigins: [],
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
       });
@@ -95,10 +98,13 @@ describe('Applications (e2e)', () => {
         .expect(200);
       for (const body of [one.body, ...all.body]) {
         expect(Object.keys(body).sort()).toEqual([
+          'allowedOrigins',
           'clientId',
           'createdAt',
           'name',
+          'postLogoutRedirectUrls',
           'redirectUrls',
+          'type',
           'updatedAt',
         ]);
       }
@@ -129,6 +135,10 @@ describe('Applications (e2e)', () => {
           redirectUrls: Array.from({ length: 11 }, (_, i) => callback + i),
         },
       ],
+      ['an unknown type', { name: 'A', type: 'secret' }],
+      ['an origin with a path', { name: 'A', allowedOrigins: [callback] }],
+      ['every origin', { name: 'A', allowedOrigins: ['*'] }],
+      ['a bad logout URL', { name: 'A', postLogoutRedirectUrls: ['nope'] }],
       ['a chosen client id', { name: 'A', clientId: 'app_mine' }],
       ['a chosen owner', { name: 'A', owner: { id: 1 } }],
     ])('rejects %s', async (_case, body) => {
@@ -140,7 +150,43 @@ describe('Applications (e2e)', () => {
     });
   });
 
+  it('gives a public app no secret, now or later', async () => {
+    const created = await http
+      .post('/applications')
+      .set('Authorization', alice)
+      .send({ name: 'Browser app', type: 'public' })
+      .expect(201);
+    expect(created.body.type).toBe('public');
+    expect(created.body).not.toHaveProperty('clientSecret');
+    const { clientId } = created.body;
+    expect(await storedHash(clientId)).toBeNull();
+
+    await http
+      .post(`/applications/${clientId}/rotate-secret`)
+      .set('Authorization', alice)
+      .expect(400);
+    await http
+      .patch(`/applications/${clientId}`)
+      .set('Authorization', alice)
+      .send({ type: 'confidential' })
+      .expect(400);
+  });
+
   describe('changing an app', () => {
+    it('updates the origins and logout URLs', async () => {
+      const { clientId } = await createApp(alice);
+      const lists = {
+        allowedOrigins: ['https://myshop.example'],
+        postLogoutRedirectUrls: ['https://myshop.example/'],
+      };
+      const res = await http
+        .patch(`/applications/${clientId}`)
+        .set('Authorization', alice)
+        .send(lists)
+        .expect(200);
+      expect(res.body).toMatchObject({ ...lists, redirectUrls: [callback] });
+    });
+
     it('updates only the fields that were sent', async () => {
       const { clientId } = await createApp(alice);
       const renamed = await http

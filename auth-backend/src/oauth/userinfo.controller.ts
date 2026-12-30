@@ -6,6 +6,7 @@ import {
   Post,
   Req,
   Res,
+  UseFilters,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -19,6 +20,8 @@ import {
 import { Request, Response } from 'express';
 import { AccessTokenService } from '../keys/access-token.service';
 import { AppSessionsService } from './app-sessions.service';
+import { ClientAuthenticator } from './client-authenticator';
+import { OAuthErrorFilter } from './oauth-error';
 import { hasScope, userClaims } from './scopes';
 
 class UserInfoDto {
@@ -37,11 +40,13 @@ class UserInfoDto {
 
 /** Details of the user an access token belongs to (OpenID Connect). */
 @ApiTags('oauth')
+@UseFilters(OAuthErrorFilter)
 @Controller('oauth/userinfo')
 export class UserInfoController {
   constructor(
     private readonly accessTokens: AccessTokenService,
     private readonly sessions: AppSessionsService,
+    private readonly clients: ClientAuthenticator,
   ) {}
 
   @Get()
@@ -73,6 +78,7 @@ export class UserInfoController {
     const session =
       claims && (await this.sessions.findActive(claims.sid, claims.client_id));
     if (!session) return refuse(401, 'invalid_token');
+    this.clients.assertOriginAllowed(req, session.user.application);
     if (!hasScope(session.scope, 'openid')) {
       return refuse(403, 'insufficient_scope');
     }

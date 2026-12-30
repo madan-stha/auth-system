@@ -10,7 +10,7 @@ import { SigningKeysService } from './signing-keys.service';
  */
 export const DEVELOPER_AUDIENCE = 'auth-system';
 
-/** Claims in the access token of an app's user. */
+/** Whose session a token of an app's user belongs to. */
 export interface AppTokenClaims {
   sub: string;
   client_id: string;
@@ -54,20 +54,35 @@ export class AccessTokenService {
 
   /** The claims of a valid access token of an app's user, or null. */
   async verifyForApp(token: string): Promise<AppTokenClaims | null> {
+    const claims = await this.verifyAs('at+jwt', token);
+    return claims?.sid && claims.client_id && claims.aud === claims.client_id
+      ? { sub: claims.sub, sid: claims.sid, client_id: claims.client_id }
+      : null;
+  }
+
+  /**
+   * Whose session an ID token is about, or null if we didn't sign it. Also
+   * reads expired ones: users often log out long after logging in.
+   */
+  async readIdToken(token: string): Promise<AppTokenClaims | null> {
+    const claims = await this.verifyAs('JWT', token, true);
+    return claims?.sid && typeof claims.aud === 'string'
+      ? { sub: claims.sub, sid: claims.sid, client_id: claims.aud }
+      : null;
+  }
+
+  private async verifyAs(typ: string, token: string, ignoreExpiration = false) {
     try {
       const header = this.jwtService.decode(token, { complete: true })?.header;
-      if (header?.typ !== 'at+jwt' || typeof header.kid !== 'string') {
-        return null;
-      }
+      if (header?.typ !== typ || typeof header.kid !== 'string') return null;
       const publicKey = await this.signingKeys.publicKey(header.kid);
       if (!publicKey) return null;
-      const claims = this.jwtService.verify(token, {
+      return this.jwtService.verify(token, {
         publicKey,
         algorithms: ['RS256'],
         issuer: this.issuer,
+        ignoreExpiration,
       });
-      const isAppToken = claims.client_id && claims.aud === claims.client_id;
-      return isAppToken && claims.sid ? claims : null;
     } catch (err) {
       // Anything but a bad token (e.g. the database is down) is a real error
       if (err instanceof JsonWebTokenError || err instanceof SyntaxError) {

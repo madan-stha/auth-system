@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { FindOptionsWhere, Repository } from 'typeorm';
@@ -26,7 +30,10 @@ function toResponse(app: Application): ApplicationResponseDto {
   return {
     clientId: app.clientId,
     name: app.name,
+    type: app.type,
     redirectUrls: app.redirectUrls,
+    postLogoutRedirectUrls: app.postLogoutRedirectUrls,
+    allowedOrigins: app.allowedOrigins,
     createdAt: app.createdAt,
     updatedAt: app.updatedAt,
   };
@@ -47,17 +54,22 @@ export class ApplicationsService {
     ownerId: number,
     dto: CreateApplicationDto,
   ): Promise<ApplicationWithSecretDto> {
-    const clientSecret = newClientSecret();
+    const type = dto.type ?? 'confidential';
+    const clientSecret =
+      type === 'confidential' ? newClientSecret() : undefined;
     const app = await this.appsRepo.save(
       this.appsRepo.create({
         clientId: newClientId(),
-        clientSecretHash: hashClientSecret(clientSecret),
+        type,
+        clientSecretHash: clientSecret ? hashClientSecret(clientSecret) : null,
         name: dto.name,
         redirectUrls: dto.redirectUrls ?? [],
+        postLogoutRedirectUrls: dto.postLogoutRedirectUrls ?? [],
+        allowedOrigins: dto.allowedOrigins ?? [],
         owner: { id: ownerId },
       }),
     );
-    return { ...toResponse(app), clientSecret };
+    return { ...toResponse(app), ...(clientSecret && { clientSecret }) };
   }
 
   async list(ownerId: number): Promise<ApplicationResponseDto[]> {
@@ -92,7 +104,7 @@ export class ApplicationsService {
       .addSelect('app.clientSecretHash')
       .where('app.clientId = :clientId', { clientId })
       .getOne();
-    if (!app) return null;
+    if (!app?.clientSecretHash) return null;
     const matches = timingSafeEqual(
       Buffer.from(app.clientSecretHash),
       Buffer.from(hashClientSecret(clientSecret)),
@@ -108,9 +120,15 @@ export class ApplicationsService {
   }
 
   async update(ownerId: number, clientId: string, dto: UpdateApplicationDto) {
-    const changes: Partial<Application> = {};
-    if (dto.name !== undefined) changes.name = dto.name;
-    if (dto.redirectUrls !== undefined) changes.redirectUrls = dto.redirectUrls;
+    const { name, redirectUrls, postLogoutRedirectUrls, allowedOrigins } = dto;
+    const changes = Object.fromEntries(
+      Object.entries({
+        name,
+        redirectUrls,
+        postLogoutRedirectUrls,
+        allowedOrigins,
+      }).filter(([, value]) => value !== undefined),
+    );
 
     if (Object.keys(changes).length > 0) {
       await this.appsRepo.update(this.owned(ownerId, clientId), changes);
@@ -123,6 +141,10 @@ export class ApplicationsService {
     ownerId: number,
     clientId: string,
   ): Promise<ApplicationWithSecretDto> {
+    const { type } = await this.findOwned(ownerId, clientId);
+    if (type === 'public') {
+      throw new BadRequestException('Public apps have no client secret');
+    }
     const clientSecret = newClientSecret();
     await this.appsRepo.update(this.owned(ownerId, clientId), {
       clientSecretHash: hashClientSecret(clientSecret),

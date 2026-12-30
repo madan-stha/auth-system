@@ -146,7 +146,7 @@ export class AppSessionsService {
     if (session) await this.end(session.publicId);
   }
 
-  /** A session of the app that hasn't ended, with its user. */
+  /** A session of the app that hasn't ended, with its user and app. */
   async findActive(
     sessionId: string,
     clientId: string,
@@ -158,7 +158,7 @@ export class AppSessionsService {
         expiresAt: MoreThan(new Date()),
         user: { application: { clientId } },
       },
-      relations: { user: true },
+      relations: { user: { application: true } },
     });
   }
 

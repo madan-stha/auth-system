@@ -136,6 +136,10 @@ jobs:
           echo "register app -> $status"; test "$status" = 201
           client_id=$(node -p "require('./app.json').clientId")
           client_secret=$(node -p "require('./app.json').clientSecret")
+          status=$(curl -s -o public.json -w '%{http_code}' -X POST http://localhost:3000/applications \
+            -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"name":"Browser app","type":"public"}')
+          echo "register public app -> $status"; test "$status" = 201
+          test "$(node -p "'clientSecret' in require('./public.json')")" = false
 
           verifier=$(openssl rand -hex 32)
           challenge=$(printf %s "$verifier" | openssl dgst -sha256 -binary | basenc --base64url | tr -d '=')
@@ -160,6 +164,9 @@ jobs:
               -d grant_type=refresh_token -d "refresh_token=$1"
           }
           refresh_token=$(node -p "require('./token.json').refresh_token")
+          status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/oauth/token -H 'Origin: https://evil.example' \
+            -u "$client_id:$client_secret" -d grant_type=refresh_token -d "refresh_token=$refresh_token")
+          echo "refresh from another website -> $status"; test "$status" = 400
           status=$(refresh "$refresh_token"); echo "refresh -> $status"; test "$status" = 200
           refresh_token=$(node -p "require('./token.json').refresh_token")
           status=$(exchange); echo "replay code -> $status"; test "$status" = 400

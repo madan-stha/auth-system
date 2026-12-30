@@ -44,6 +44,7 @@ describe('Swagger docs (e2e)', () => {
       '/auth/sessions',
       '/auth/sessions/{id}',
       '/oauth/authorize',
+      '/oauth/logout',
       '/oauth/revoke',
       '/oauth/token',
       '/oauth/userinfo',
