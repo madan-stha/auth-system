@@ -14,7 +14,7 @@ Planned development of **Auth System**, in two versions:
 | [5. Testing & CI](#5-testing--ci) | Unit and e2e tests, GitHub Actions | ✅ Done | [#8](https://github.com/madan-stha/auth-system/issues/8) |
 | [6. Frontend](#6-frontend) | UI, form validation, session handling | ✅ Done | [#9](https://github.com/madan-stha/auth-system/issues/9) |
 | [7. Documentation & deployment](#7-documentation--deployment) | README and API docs | ✅ Done | [#10](https://github.com/madan-stha/auth-system/issues/10) |
-| [8. Applications & separated users](#8-applications--separated-users) | Multi-tenant data model | ⏳ Planned | [#19](https://github.com/madan-stha/auth-system/issues/19) |
+| [8. Applications & separated users](#8-applications--separated-users) | Multi-tenant data model | 🔄 In progress | [#19](https://github.com/madan-stha/auth-system/issues/19) |
 | [9. Public-key token signing](#9-public-key-token-signing) | Tokens customers can verify | ⏳ Planned | [#20](https://github.com/madan-stha/auth-system/issues/20) |
 | [10. Hosted login](#10-hosted-login) | OAuth 2.0 code flow with PKCE | ⏳ Planned | [#21](https://github.com/madan-stha/auth-system/issues/21) |
 | [11. Developer dashboard](#11-developer-dashboard) | Self-service app management | ⏳ Planned | [#22](https://github.com/madan-stha/auth-system/issues/22) |
@@ -91,12 +91,12 @@ How it will work:
 ## 8. Applications & separated users
 Let developers register apps, and keep each app's users completely separate.
 
-- [ ] Tag the current single-app version as `v1.0.0`
-- [ ] Treat existing `users` as developer accounts, and add an `applications` table owned by them
+- [x] Tag the current single-app version as `v1.0.0`
+- [x] Treat existing `users` as developer accounts, and add an `applications` table owned by them
 - [ ] Add an `app_users` table for each app's end users, unique on (`applicationId`, `email`)
-- [ ] Generate a `client_id` and client secret per app; store the secret hashed and show it only once
-- [ ] API to create, list, update and delete apps, and to rotate a client secret
-- [ ] Per-app redirect URLs, validated when saved (HTTPS only, except localhost)
+- [x] Generate a `client_id` and client secret per app; store the secret hashed and show it only once
+- [x] API to create, list, update and delete apps, and to rotate a client secret
+- [x] Per-app redirect URLs, validated when saved (HTTPS only, except localhost)
 - [ ] End-to-end tests proving one developer can't read or change another's apps or users
 
 ## 9. Public-key token signing
