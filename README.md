@@ -22,7 +22,7 @@ A full stack **JWT authentication** reference project: a **NestJS** API with sho
 - **Per-device sessions**: list your sessions (browser, IP, last activity), revoke one, log out of this device or of all devices
 - **Protected routes** on both sides: a Passport `JwtAuthGuard` on the API and a `ProtectedRoute` component on the client
 - **Client UI** (Material UI, light and dark mode): profile, a **sessions page** to sign out any device, an admin dashboard, and forms with inline validation that mirrors the API's rules
-- **Validated configuration**: the API refuses to start if a secret is missing, shorter than 32 characters, or reused for both token types
+- **Validated configuration**: the API refuses to start if a secret is missing, shorter than 32 characters, or used for two purposes
 - **Input validation**: DTOs reject bad input and unknown fields with clear `400` messages. Passwords need 8–72 characters with mixed case and a number, and emails are normalized (trimmed and lowercased).
 - **Password hashes never leave the server**: not loaded by default, and stripped from every response
 - **No account enumeration by timing**: login takes the same time whether or not the email exists
@@ -31,6 +31,7 @@ A full stack **JWT authentication** reference project: a **NestJS** API with sho
 - **Role-based access control**: `user` and `admin` roles carried in the access token, with a `@Roles()` decorator and `RolesGuard` (`403` for other roles)
 - **App registration** (version 2, in progress): developers register their apps and get a `client_id` and a client secret, which is shown once and stored only as a hash. Each developer can reach only their own apps.
 - **Separate users per app** (version 2, in progress): the same email in two apps is two unrelated users with their own passwords, kept apart from developer accounts
+- **Public-key access tokens** (RS256): anyone can verify a token with the keys at `/.well-known/jwks.json`, but only this API can create one. Private keys are encrypted in the database and can be rotated without logging anyone out.
 - **Rate limiting** per IP on every route, with a much stricter limit on login and sign-up against password guessing (`429`)
 - **Security headers** with `helmet`
 - **End-to-end tests** for the full auth flow, running against an in-memory database
@@ -69,7 +70,7 @@ sequenceDiagram
 | Lifetime | 15 minutes | 7 days |
 | Where it lives | Client memory (JS variable) | `httpOnly` cookie, path `/auth/refresh` |
 | Sent with | Every API call (`Authorization` header) | Only the refresh call |
-| Signed with | `JWT_ACCESS_SECRET` | `JWT_REFRESH_SECRET` |
+| Signed with | RS256 private key, verified with the public key | `JWT_REFRESH_SECRET` (only this API reads it) |
 | Revocable | No, expires quickly | Yes, through its DB record |
 
 A stolen access token is only useful for a few minutes. The refresh token can't be read by JavaScript (protection against XSS), and `sameSite=strict` protects it against CSRF.
@@ -86,6 +87,21 @@ Every login starts a **session**: a family of refresh tokens that share one id. 
 
 Access tokens are stateless, so an access token from an ended session stays valid until it expires (at most `JWT_ACCESS_TTL`, 15 minutes by default).
 
+### Signing keys
+
+Access tokens name the key that signed them (`kid`), who issued them (`iss`) and who they are for (`aud`): this API's developer accounts, or the `client_id` of a registered app. A token for one audience is rejected by every other.
+
+The first key pair is created on first use. To replace it:
+
+```bash
+npm run keys:rotate                  # planned: nobody is logged out
+npm run keys:rotate -- --immediate   # the key has leaked: drop it now
+```
+
+A planned rotation publishes the new key 10 minutes before it signs anything, so verifiers that cache the key list already have it. The old key stays published until its last token has expired. An immediate rotation makes existing access tokens invalid; clients get a new one through their refresh token. Running API instances notice it within a minute.
+
+**Upgrading from 1.0:** replace `JWT_ACCESS_SECRET` with `KEY_ENCRYPTION_SECRET`, set `ISSUER_URL` in production, and run the migrations. Signed-in users stay signed in, because the client refreshes its token automatically.
+
 ## API
 
 Interactive docs (Swagger UI) are served at **http://localhost:3000/api/docs** while the API runs, and the OpenAPI document at `/api/docs-json`. To try a protected endpoint, log in with `POST /auth/login`, click **Authorize** and paste the `access_token`.
@@ -101,6 +117,7 @@ Interactive docs (Swagger UI) are served at **http://localhost:3000/api/docs** w
 | `DELETE` | `/auth/sessions/:id` | Bearer | Ends one session (e.g. a lost phone); `404` if it is not yours |
 | `GET` | `/users/me` | Bearer | The signed-in user's profile |
 | `GET` | `/users/summary` | Bearer, **admin** | Account statistics: users, admins, new sign-ups, active sessions |
+| `GET` | `/.well-known/jwks.json` | – | Public keys that verify access tokens |
 | `POST` | `/applications` | Bearer | Register an app `{ name, redirectUrls? }`. Returns the `clientSecret` once. |
 | `GET` | `/applications` | Bearer | Your apps |
 | `GET` | `/applications/:clientId` | Bearer | One of your apps; `404` if it is not yours |
@@ -144,6 +161,7 @@ auth-system/
 │   ├── src/users/                user entity, register, profile
 │   ├── src/applications/         apps registered by developers, client secrets, redirect URLs
 │   ├── src/app-users/            end users of each app
+│   ├── src/keys/                 signing keys, JWKS endpoint, key rotation
 │   ├── src/common/               exception filter, input transforms
 │   ├── docker-compose.yml        local MySQL (+ optional Adminer)
 │   └── .env.example
@@ -166,7 +184,7 @@ cd auth-backend
 npm install
 cp .env.example .env
 ```
-Fill in `.env`: choose a `DB_PASSWORD`, and set two **different** JWT secrets. Generate each one with:
+Fill in `.env`: choose a `DB_PASSWORD`, and set two **different** secrets, `KEY_ENCRYPTION_SECRET` and `JWT_REFRESH_SECRET`. Generate each one with:
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
@@ -222,9 +240,10 @@ Expired refresh tokens are deleted by an hourly background job. Revoked tokens a
 | `CORS_ORIGIN` | ✅ | – | Allowed client origins, comma-separated |
 | `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | ✅ | – | MySQL credentials |
 | `DB_HOST`, `DB_PORT` | | `127.0.0.1`, `3306` | MySQL host and port |
-| `JWT_ACCESS_SECRET` | ✅ | – | At least 32 characters |
-| `JWT_REFRESH_SECRET` | ✅ | – | At least 32 characters, different from the access secret |
-| `JWT_ACCESS_TTL` | | `15m` | Access token lifetime |
+| `ISSUER_URL` | in production | `http://localhost:3000` | Public URL of the API, without a trailing slash; the tokens' `iss` |
+| `KEY_ENCRYPTION_SECRET` | ✅ | – | At least 32 characters. Encrypts the private signing keys; back it up |
+| `JWT_REFRESH_SECRET` | ✅ | – | At least 32 characters, different from `KEY_ENCRYPTION_SECRET` |
+| `JWT_ACCESS_TTL` | | `15m` | Access token lifetime, e.g. `30s`, `15m` or `1h` |
 | `JWT_REFRESH_TTL_DAYS` | | `7` | Refresh token lifetime in days |
 | `REFRESH_REUSE_GRACE_SECONDS` | | `10` | A just-rotated token reused within this window is only rejected (two tabs refreshing at once), not treated as theft. `0` disables |
 | `PORT` | | `3000` | API port |
@@ -249,6 +268,7 @@ Expired refresh tokens are deleted by an hourly background job. Revoked tokens a
 | Lint | `npm run lint` | `npm run lint` |
 | Tests | `npm test`, `npm run test:cov`, `npm run test:e2e` | – |
 | Database | `npm run migration:run`, `npm run seed` | – |
+| Signing keys | `npm run keys:rotate` | – |
 
 ## Roadmap
 

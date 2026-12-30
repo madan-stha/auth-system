@@ -15,7 +15,7 @@ Planned development of **Auth System**, in two versions:
 | [6. Frontend](#6-frontend) | UI, form validation, session handling | ✅ Done | [#9](https://github.com/madan-stha/auth-system/issues/9) |
 | [7. Documentation & deployment](#7-documentation--deployment) | README and API docs | ✅ Done | [#10](https://github.com/madan-stha/auth-system/issues/10) |
 | [8. Applications & separated users](#8-applications--separated-users) | Multi-tenant data model | ✅ Done | [#19](https://github.com/madan-stha/auth-system/issues/19) |
-| [9. Public-key token signing](#9-public-key-token-signing) | Tokens customers can verify | ⏳ Planned | [#20](https://github.com/madan-stha/auth-system/issues/20) |
+| [9. Public-key token signing](#9-public-key-token-signing) | Tokens customers can verify | ✅ Done | [#20](https://github.com/madan-stha/auth-system/issues/20) |
 | [10. Hosted login](#10-hosted-login) | OAuth 2.0 code flow with PKCE | ⏳ Planned | [#21](https://github.com/madan-stha/auth-system/issues/21) |
 | [11. Developer dashboard](#11-developer-dashboard) | Self-service app management | ⏳ Planned | [#22](https://github.com/madan-stha/auth-system/issues/22) |
 | [12. Email verification & password reset](#12-email-verification--password-reset) | Account recovery | ⏳ Planned | [#23](https://github.com/madan-stha/auth-system/issues/23) |
@@ -102,12 +102,12 @@ Let developers register apps, and keep each app's users completely separate.
 ## 9. Public-key token signing
 Let customer backends verify tokens without ever holding a key that can create them.
 
-- [ ] Sign access tokens with an asymmetric key (RS256) instead of a shared secret
-- [ ] Store signing keys with a key id (`kid`), with private keys encrypted at rest
-- [ ] Publish public keys at `/.well-known/jwks.json`
-- [ ] Add `iss`, `aud` (the app's `client_id`) and `kid` to tokens, and verify them
-- [ ] Key rotation: old public keys stay published until their tokens expire
-- [ ] Tests for wrong audience, wrong issuer, unknown key and algorithm confusion
+- [x] Sign access tokens with an asymmetric key (RS256) instead of a shared secret
+- [x] Store signing keys with a key id (`kid`), with private keys encrypted at rest
+- [x] Publish public keys at `/.well-known/jwks.json`
+- [x] Add `iss`, `aud` (the app's `client_id`) and `kid` to tokens, and verify them
+- [x] Key rotation: old public keys stay published until their tokens expire
+- [x] Tests for wrong audience, wrong issuer, unknown key and algorithm confusion
 
 ## 10. Hosted login
 Let any app send its users to a hosted login page and get tokens back, following OAuth 2.0 and OpenID Connect.
