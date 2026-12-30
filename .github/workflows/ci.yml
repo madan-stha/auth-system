@@ -150,7 +150,15 @@ jobs:
               --data-urlencode 'redirect_uri=https://shop.example/callback'
           }
           status=$(exchange); echo "exchange code -> $status"; test "$status" = 200
+          refresh() {
+            curl -s -o token.json -w '%{http_code}' http://localhost:3000/oauth/token -u "$client_id:$client_secret" \
+              -d grant_type=refresh_token -d "refresh_token=$1"
+          }
+          refresh_token=$(node -p "require('./token.json').refresh_token")
+          status=$(refresh "$refresh_token"); echo "refresh -> $status"; test "$status" = 200
+          refresh_token=$(node -p "require('./token.json').refresh_token")
           status=$(exchange); echo "replay code -> $status"; test "$status" = 400
+          status=$(refresh "$refresh_token"); echo "refresh after replay -> $status"; test "$status" = 400
           status=$(curl -s -o app.json -w '%{http_code}' -X PATCH "http://localhost:3000/applications/$client_id" \
             -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"name":"Renamed"}')
           echo "rename app -> $status"; test "$status" = 200

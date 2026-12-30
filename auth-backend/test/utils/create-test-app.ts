@@ -13,6 +13,7 @@ import { UsersModule } from '../../src/users/users.module';
 import { User } from '../../src/users/user.entity';
 import { RefreshToken } from '../../src/auth/refresh-token.entity';
 import { SigningKey } from '../../src/keys/signing-key.entity';
+import { AppSession } from '../../src/oauth/app-session.entity';
 import { AuthorizationCode } from '../../src/oauth/authorization-code.entity';
 import { OAuthModule } from '../../src/oauth/oauth.module';
 import { RateLimitModule } from '../../src/common/rate-limit/rate-limit.module';
@@ -69,6 +70,7 @@ export async function createTestApp(
           AppUser,
           SigningKey,
           AuthorizationCode,
+          AppSession,
         ],
         synchronize: true,
         dropSchema: true,

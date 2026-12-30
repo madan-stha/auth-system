@@ -32,7 +32,7 @@ A full stack **JWT authentication** reference project: a **NestJS** API with sho
 - **App registration** (version 2, in progress): developers register their apps and get a `client_id` and a client secret, which is shown once and stored only as a hash. Each developer can reach only their own apps.
 - **Separate users per app** (version 2, in progress): the same email in two apps is two unrelated users with their own passwords, kept apart from developer accounts
 - **Public-key access tokens** (RS256): anyone can verify a token with the keys at `/.well-known/jwks.json`, but only this API can create one. Private keys are encrypted in the database and can be rotated without logging anyone out.
-- **Hosted login** (version 2, in progress): apps send their users to a login page on this server and get them back with a one-time code (OAuth 2.0 authorization code flow with PKCE). The app never sees a password.
+- **Hosted login** (version 2, in progress): apps send their users to a login page on this server and get them back with a one-time code (OAuth 2.0 authorization code flow with PKCE). The app never sees a password. Users stay logged in through rotating refresh tokens, and a stolen one ends its session.
 - **Rate limiting** per IP on every route, with a much stricter limit on login and sign-up against password guessing (`429`)
 - **Security headers** with `helmet`
 - **End-to-end tests** for the full auth flow, running against an in-memory database
@@ -120,9 +120,18 @@ How a registered app logs its users in:
      -d grant_type=authorization_code -d code="$CODE" \
      -d redirect_uri=https://myshop.example/callback -d code_verifier="$VERIFIER"
    ```
-4. It receives an `access_token` whose `sub` is the user's id and whose `aud` is the app's `client_id`.
+4. It receives an `access_token` whose `sub` is the user's id and whose `aud` is the app's `client_id`, and a `refresh_token`.
+5. When the access token expires, the backend swaps the refresh token for new tokens. Each refresh token works once, so it must store the new one:
+   ```bash
+   curl http://localhost:3000/oauth/token -u "$CLIENT_ID:$CLIENT_SECRET" \
+     -d grant_type=refresh_token -d refresh_token="$REFRESH_TOKEN"
+   ```
+6. To log the user out, it ends the session. Access tokens already issued work until they expire:
+   ```bash
+   curl http://localhost:3000/oauth/revoke -u "$CLIENT_ID:$CLIENT_SECRET" -d token="$REFRESH_TOKEN"
+   ```
 
-A code works once, only for the app it was issued to, and only with the right `code_verifier`. Refresh tokens, ID tokens and support for apps without a backend are [coming next](https://github.com/madan-stha/auth-system/issues/21).
+A code works once, only for the app it was issued to, and only with the right `code_verifier`. If a code or a refresh token is used a second time, it may have been stolen, so the session ends. As above, a refresh token repeated within `REFRESH_REUSE_GRACE_SECONDS` is only refused. ID tokens and support for apps without a backend are [coming next](https://github.com/madan-stha/auth-system/issues/21).
 
 ## API
 
@@ -141,7 +150,8 @@ Interactive docs (Swagger UI) are served at **http://localhost:3000/api/docs** w
 | `GET` | `/users/summary` | Bearer, **admin** | Account statistics: users, admins, new sign-ups, active sessions |
 | `GET` | `/.well-known/jwks.json` | – | Public keys that verify access tokens |
 | `GET` | `/oauth/authorize` | – | Hosted login page for a registered app |
-| `POST` | `/oauth/token` | Client id and secret | Exchange a one-time code for an access token |
+| `POST` | `/oauth/token` | Client id and secret | Exchange a one-time code or a refresh token for new tokens |
+| `POST` | `/oauth/revoke` | Client id and secret | End a user's session in the app |
 | `POST` | `/applications` | Bearer | Register an app `{ name, redirectUrls? }`. Returns the `clientSecret` once. |
 | `GET` | `/applications` | Bearer | Your apps |
 | `GET` | `/applications/:clientId` | Bearer | One of your apps; `404` if it is not yours |
@@ -186,7 +196,7 @@ auth-system/
 │   ├── src/applications/         apps registered by developers, client secrets, redirect URLs
 │   ├── src/app-users/            end users of each app
 │   ├── src/keys/                 signing keys, JWKS endpoint, key rotation
-│   ├── src/oauth/                hosted login page, one-time codes, token endpoint
+│   ├── src/oauth/                hosted login page, one-time codes, app sessions, token endpoint
 │   ├── src/common/               exception filter, input transforms
 │   ├── docker-compose.yml        local MySQL (+ optional Adminer)
 │   └── .env.example
@@ -269,7 +279,7 @@ Expired refresh tokens are deleted by an hourly background job. Revoked tokens a
 | `KEY_ENCRYPTION_SECRET` | ✅ | – | At least 32 characters. Encrypts the private signing keys; back it up |
 | `JWT_REFRESH_SECRET` | ✅ | – | At least 32 characters, different from `KEY_ENCRYPTION_SECRET` |
 | `JWT_ACCESS_TTL` | | `15m` | Access token lifetime, e.g. `30s`, `15m` or `1h` |
-| `JWT_REFRESH_TTL_DAYS` | | `7` | Refresh token lifetime in days |
+| `JWT_REFRESH_TTL_DAYS` | | `7` | Refresh token lifetime in days, for developers and app users |
 | `REFRESH_REUSE_GRACE_SECONDS` | | `10` | A just-rotated token reused within this window is only rejected (two tabs refreshing at once), not treated as theft. `0` disables |
 | `PORT` | | `3000` | API port |
 | `RATE_LIMIT_TTL_SECONDS` | | `60` | Rate-limit window |

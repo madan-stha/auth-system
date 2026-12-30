@@ -3,19 +3,27 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppUsersModule } from '../app-users/app-users.module';
 import { ApplicationsModule } from '../applications/applications.module';
 import { KeysModule } from '../keys/keys.module';
+import { AppSession } from './app-session.entity';
+import { AppSessionsService } from './app-sessions.service';
 import { AuthorizationCode } from './authorization-code.entity';
 import { AuthorizationCodesService } from './authorization-codes.service';
 import { AuthorizeController } from './authorize.controller';
+import { ClientAuthenticator } from './client-authenticator';
+import { RevokeController } from './revoke.controller';
 import { TokenController } from './token.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AuthorizationCode]),
+    TypeOrmModule.forFeature([AuthorizationCode, AppSession]),
     ApplicationsModule,
     AppUsersModule,
     KeysModule,
   ],
-  controllers: [AuthorizeController, TokenController],
-  providers: [AuthorizationCodesService],
+  controllers: [AuthorizeController, TokenController, RevokeController],
+  providers: [
+    AuthorizationCodesService,
+    AppSessionsService,
+    ClientAuthenticator,
+  ],
 })
 export class OAuthModule {}
