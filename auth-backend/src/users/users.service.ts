@@ -1,27 +1,13 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  MoreThan,
-  MoreThanOrEqual,
-  QueryFailedError,
-  Repository,
-} from 'typeorm';
+import { MoreThan, MoreThanOrEqual, Repository } from 'typeorm';
 import { User } from './user.entity';
 import { RefreshToken } from '../auth/refresh-token.entity';
 import { Role } from '../auth/roles/role.enum';
+import { isUniqueViolation } from '../common/database-errors';
 import * as bcrypt from 'bcrypt';
 
 const EMAIL_TAKEN = 'An account with this email already exists';
-
-/** True for a unique-constraint violation (MySQL, or SQLite in tests). */
-function isUniqueViolation(err: unknown): boolean {
-  if (!(err instanceof QueryFailedError)) return false;
-  const driverError = err.driverError as { code?: string; message?: string };
-  return (
-    driverError?.code === 'ER_DUP_ENTRY' ||
-    /UNIQUE constraint failed/i.test(driverError?.message ?? err.message)
-  );
-}
 
 export interface UsersSummary {
   totalUsers: number;
