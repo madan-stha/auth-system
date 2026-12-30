@@ -12,6 +12,7 @@ import { ApplicationsModule } from '../../src/applications/applications.module';
 import { UsersModule } from '../../src/users/users.module';
 import { User } from '../../src/users/user.entity';
 import { RefreshToken } from '../../src/auth/refresh-token.entity';
+import { SigningKey } from '../../src/keys/signing-key.entity';
 import { RateLimitModule } from '../../src/common/rate-limit/rate-limit.module';
 import { envValidationSchema } from '../../src/config/env.validation';
 import { configureApp } from '../../src/app.setup';
@@ -22,7 +23,8 @@ export const TEST_ENV = {
   DB_USERNAME: 'unused',
   DB_PASSWORD: 'unused',
   DB_NAME: 'unused',
-  JWT_ACCESS_SECRET: 'test-access-secret-0123456789abcdefghijkl',
+  ISSUER_URL: 'http://localhost:3000',
+  KEY_ENCRYPTION_SECRET: 'test-key-encryption-0123456789abcdefghij',
   JWT_REFRESH_SECRET: 'test-refresh-secret-0123456789abcdefghijk',
   JWT_ACCESS_TTL: '15m',
   JWT_REFRESH_TTL_DAYS: '7',
@@ -58,7 +60,7 @@ export async function createTestApp(
       }),
       TypeOrmModule.forRoot({
         type: 'sqljs',
-        entities: [User, RefreshToken, Application, AppUser],
+        entities: [User, RefreshToken, Application, AppUser, SigningKey],
         synchronize: true,
         dropSchema: true,
         // Fail fast on schema errors instead of retrying until timeout

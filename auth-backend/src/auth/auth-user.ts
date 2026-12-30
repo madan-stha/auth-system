@@ -12,7 +12,8 @@ export interface AuthUser {
 
 /** Claims carried in an access token. */
 export interface AccessTokenPayload {
-  sub: number;
+  /** The user's id; JWT subjects are strings (RFC 7519). */
+  sub: string;
   email: string;
   role: Role;
   /** Session id; absent in tokens issued before sessions existed. */

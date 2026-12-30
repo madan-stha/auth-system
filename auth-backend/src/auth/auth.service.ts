@@ -6,7 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtService, JwtSignOptions } from '@nestjs/jwt';
+import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MoreThan, Repository } from 'typeorm';
 import { Response } from 'express';
@@ -17,6 +17,10 @@ import { UsersService } from '../users/users.service';
 import { User } from '../users/user.entity';
 import { RefreshToken } from './refresh-token.entity';
 import { AccessTokenPayload } from './auth-user';
+import {
+  AccessTokenService,
+  DEVELOPER_AUDIENCE,
+} from '../keys/access-token.service';
 
 export const REFRESH_COOKIE = 'refresh_token';
 export const REFRESH_COOKIE_PATH = '/auth/refresh';
@@ -58,23 +62,19 @@ export function hashJti(jti: string): string {
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  private readonly accessSecret: string;
   private readonly refreshSecret: string;
-  private readonly accessTtl: JwtSignOptions['expiresIn'];
   private readonly refreshTtlDays: number;
   private readonly reuseGraceMs: number;
 
   constructor(
     private usersService: UsersService,
     private jwtService: JwtService,
+    private accessTokens: AccessTokenService,
     config: ConfigService,
     @InjectRepository(RefreshToken)
     private refreshRepo: Repository<RefreshToken>,
   ) {
-    this.accessSecret = config.getOrThrow<string>('JWT_ACCESS_SECRET');
     this.refreshSecret = config.getOrThrow<string>('JWT_REFRESH_SECRET');
-    this.accessTtl =
-      config.getOrThrow<JwtSignOptions['expiresIn']>('JWT_ACCESS_TTL');
     this.refreshTtlDays = config.getOrThrow<number>('JWT_REFRESH_TTL_DAYS');
     this.reuseGraceMs =
       config.getOrThrow<number>('REFRESH_REUSE_GRACE_SECONDS') * 1000;
@@ -133,6 +133,7 @@ export class AuthService {
     let payload: RefreshTokenPayload;
     try {
       payload = this.jwtService.verify(refreshTokenFromCookie, {
+        algorithms: ['HS256'],
         secret: this.refreshSecret,
       });
     } catch {
@@ -274,15 +275,15 @@ export class AuthService {
     // The role is read from the DB on every login and refresh, so a role
     // change takes effect within one access-token lifetime (JWT_ACCESS_TTL).
     const payload: AccessTokenPayload = {
-      sub: user.id,
+      sub: String(user.id),
       email: user.email,
       role: user.role,
       sid: session.familyId,
     };
-    const accessToken = this.jwtService.sign(payload, {
-      secret: this.accessSecret,
-      expiresIn: this.accessTtl,
-    });
+    const accessToken = await this.accessTokens.sign(
+      { ...payload },
+      DEVELOPER_AUDIENCE,
+    );
 
     const jti = uuidv4();
     const refreshToken = this.jwtService.sign(
