@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import { corsOptions } from './common/cors';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 /**
@@ -19,13 +20,14 @@ export function configureApp(app: INestApplication): void {
   // Security headers (nosniff, frame protection, HSTS, no X-Powered-By, ...)
   app.use(helmet());
   app.use(cookieParser());
-  app.enableCors({
-    origin: config
-      .getOrThrow<string>('CORS_ORIGIN')
-      .split(',')
-      .map((origin) => origin.trim()),
-    credentials: true,
-  });
+  app.enableCors(
+    corsOptions(
+      config
+        .getOrThrow<string>('CORS_ORIGIN')
+        .split(',')
+        .map((origin) => origin.trim()),
+    ),
+  );
 
   app.useGlobalPipes(
     new ValidationPipe({

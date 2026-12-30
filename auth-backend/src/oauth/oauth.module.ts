@@ -10,6 +10,7 @@ import { AuthorizationCodesService } from './authorization-codes.service';
 import { AuthorizeController } from './authorize.controller';
 import { ClientAuthenticator } from './client-authenticator';
 import { DiscoveryController } from './discovery.controller';
+import { LogoutController } from './logout.controller';
 import { RevokeController } from './revoke.controller';
 import { TokenController } from './token.controller';
 import { UserInfoController } from './userinfo.controller';
@@ -25,6 +26,7 @@ import { UserInfoController } from './userinfo.controller';
     AuthorizeController,
     TokenController,
     RevokeController,
+    LogoutController,
     UserInfoController,
     DiscoveryController,
   ],

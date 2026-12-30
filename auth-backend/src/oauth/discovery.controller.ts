@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SCOPES } from './scopes';
 
-const CLIENT_AUTH = ['client_secret_basic', 'client_secret_post'];
+const CLIENT_AUTH = ['client_secret_basic', 'client_secret_post', 'none'];
 
 /** Tells login libraries where everything is and what is supported. */
 @ApiTags('oauth')
@@ -29,6 +29,7 @@ export class DiscoveryController {
       token_endpoint: `${this.issuer}/oauth/token`,
       userinfo_endpoint: `${this.issuer}/oauth/userinfo`,
       revocation_endpoint: `${this.issuer}/oauth/revoke`,
+      end_session_endpoint: `${this.issuer}/oauth/logout`,
       jwks_uri: `${this.issuer}/.well-known/jwks.json`,
       response_types_supported: ['code'],
       response_modes_supported: ['query'],

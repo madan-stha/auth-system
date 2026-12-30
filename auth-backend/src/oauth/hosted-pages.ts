@@ -18,6 +18,7 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(-
 a{color:var(--accent)}
 .error{margin:16px 0 0;color:var(--error)}
 .switch{margin:0;text-align:center}
+.notice{margin:8px 0 0}
 `;
 
 // No scripts, no frames, and only this exact stylesheet. form-action is left
@@ -112,17 +113,18 @@ export function sendLoginPage(
   );
 }
 
-/** For problems that can't be reported to the app. */
-export function sendErrorPage(
+/** A short message instead of a form. */
+export function sendNoticePage(
   res: Response,
   status: number,
+  title: string,
   message: string,
 ): void {
   sendPage(
     res,
     status,
-    "Can't log in",
-    `<h1>Can't log in</h1><p role="alert">${escapeHtml(message)}</p>` +
-      `<p class="switch">Go back to the app and try again.</p>`,
+    title,
+    `<h1>${escapeHtml(title)}</h1>` +
+      `<p class="notice"${status >= 400 ? ' role="alert"' : ''}>${escapeHtml(message)}</p>`,
   );
 }
