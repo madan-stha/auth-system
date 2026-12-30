@@ -53,6 +53,14 @@ export class AuthorizationCode {
   @Column({ length: 36 })
   sessionId: string;
 
+  // Granted scopes, separated by spaces
+  @Column({ length: 100, default: '' })
+  scope: string;
+
+  // Repeated in the ID token, so the app can match it to its own request
+  @Column({ type: 'varchar', length: 512, nullable: true })
+  nonce: string | null;
+
   // The browser that logged in, passed on to the session
   @Column({ type: 'varchar', length: 255, nullable: true })
   userAgent: string | null;
