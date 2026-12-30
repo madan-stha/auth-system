@@ -11,8 +11,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { MoreThan, Repository } from 'typeorm';
 import { Response } from 'express';
 import { createHash } from 'crypto';
-import * as bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
+import { verifyPassword } from '../common/passwords';
 import { UsersService } from '../users/users.service';
 import { User } from '../users/user.entity';
 import { RefreshToken } from './refresh-token.entity';
@@ -26,10 +26,6 @@ export const REFRESH_COOKIE = 'refresh_token';
 export const REFRESH_COOKIE_PATH = '/auth/refresh';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-// bcrypt hash (cost 10) of a random string that is not anyone's password.
-// Compared against when the email is unknown, to keep timing constant.
-const DUMMY_PASSWORD_HASH = bcrypt.hashSync(uuidv4(), 10);
 
 /** Where a request came from, recorded on the session. */
 export interface ClientInfo {
@@ -83,13 +79,7 @@ export class AuthService {
   // validate user credentials
   async validateUser(email: string, password: string) {
     const user = await this.usersService.findByEmailWithPassword(email);
-    // Always run bcrypt, even for unknown emails, so response time doesn't
-    // reveal which emails have accounts.
-    const isMatch = await bcrypt.compare(
-      password,
-      user?.password ?? DUMMY_PASSWORD_HASH,
-    );
-    if (!user || !isMatch)
+    if (!(await verifyPassword(password, user?.password)))
       throw new UnauthorizedException('Invalid credentials');
     delete user.password;
     return user;
