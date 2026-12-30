@@ -72,7 +72,7 @@ jobs:
       DB_USERNAME: auth_app
       DB_PASSWORD: ci-only-password
       DB_NAME: auth_system
-      JWT_ACCESS_SECRET: ci-access-secret-not-used-anywhere-else-0001
+      KEY_ENCRYPTION_SECRET: ci-key-encryption-not-used-anywhere-else-0001
       JWT_REFRESH_SECRET: ci-refresh-secret-not-used-anywhere-else-0002
       SEED_ADMIN_PASSWORD: Ci-admin-passw0rd
     steps:
@@ -122,6 +122,13 @@ jobs:
 
           status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/users/me -H "Authorization: Bearer $token")
           echo "/users/me as demo -> $status"; test "$status" = 200
+
+          curl -sf http://localhost:3000/.well-known/jwks.json > jwks.json
+          kid=$(node -p "require('./jwks.json').keys[0].kid")
+          npm run keys:rotate
+          curl -sf http://localhost:3000/.well-known/jwks.json | grep -q "$kid"
+          status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/users/me -H "Authorization: Bearer $token")
+          echo "/users/me after key rotation -> $status"; test "$status" = 200
 
           status=$(curl -s -o app.json -w '%{http_code}' -X POST http://localhost:3000/applications \
             -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
