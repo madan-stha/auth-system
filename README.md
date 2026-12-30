@@ -32,6 +32,7 @@ A full stack **JWT authentication** reference project: a **NestJS** API with sho
 - **App registration** (version 2, in progress): developers register their apps and get a `client_id` and a client secret, which is shown once and stored only as a hash. Each developer can reach only their own apps.
 - **Separate users per app** (version 2, in progress): the same email in two apps is two unrelated users with their own passwords, kept apart from developer accounts
 - **Public-key access tokens** (RS256): anyone can verify a token with the keys at `/.well-known/jwks.json`, but only this API can create one. Private keys are encrypted in the database and can be rotated without logging anyone out.
+- **Hosted login** (version 2, in progress): apps send their users to a login page on this server and get them back with a one-time code (OAuth 2.0 authorization code flow with PKCE). The app never sees a password.
 - **Rate limiting** per IP on every route, with a much stricter limit on login and sign-up against password guessing (`429`)
 - **Security headers** with `helmet`
 - **End-to-end tests** for the full auth flow, running against an in-memory database
@@ -102,6 +103,27 @@ A planned rotation publishes the new key 10 minutes before it signs anything, so
 
 **Upgrading from 1.0:** replace `JWT_ACCESS_SECRET` with `KEY_ENCRYPTION_SECRET`, set `ISSUER_URL` in production, and run the migrations. Signed-in users stay signed in, because the client refreshes its token automatically.
 
+### Hosted login
+
+How a registered app logs its users in:
+
+1. The app creates a random `code_verifier` and sends the browser to:
+   ```
+   /oauth/authorize?response_type=code&client_id=app_...&redirect_uri=https://myshop.example/callback
+     &state=RANDOM&code_challenge=BASE64URL_SHA256_OF_VERIFIER&code_challenge_method=S256
+   ```
+   Add `prompt=create` to open the sign-up form first.
+2. The user logs in or signs up on the hosted page, then returns to `redirect_uri` with `code`, `state` and `iss`. The app checks that `state` is the value it sent.
+3. The app's backend exchanges the code within a minute:
+   ```bash
+   curl http://localhost:3000/oauth/token -u "$CLIENT_ID:$CLIENT_SECRET" \
+     -d grant_type=authorization_code -d code="$CODE" \
+     -d redirect_uri=https://myshop.example/callback -d code_verifier="$VERIFIER"
+   ```
+4. It receives an `access_token` whose `sub` is the user's id and whose `aud` is the app's `client_id`.
+
+A code works once, only for the app it was issued to, and only with the right `code_verifier`. Refresh tokens, ID tokens and support for apps without a backend are [coming next](https://github.com/madan-stha/auth-system/issues/21).
+
 ## API
 
 Interactive docs (Swagger UI) are served at **http://localhost:3000/api/docs** while the API runs, and the OpenAPI document at `/api/docs-json`. To try a protected endpoint, log in with `POST /auth/login`, click **Authorize** and paste the `access_token`.
@@ -118,6 +140,8 @@ Interactive docs (Swagger UI) are served at **http://localhost:3000/api/docs** w
 | `GET` | `/users/me` | Bearer | The signed-in user's profile |
 | `GET` | `/users/summary` | Bearer, **admin** | Account statistics: users, admins, new sign-ups, active sessions |
 | `GET` | `/.well-known/jwks.json` | – | Public keys that verify access tokens |
+| `GET` | `/oauth/authorize` | – | Hosted login page for a registered app |
+| `POST` | `/oauth/token` | Client id and secret | Exchange a one-time code for an access token |
 | `POST` | `/applications` | Bearer | Register an app `{ name, redirectUrls? }`. Returns the `clientSecret` once. |
 | `GET` | `/applications` | Bearer | Your apps |
 | `GET` | `/applications/:clientId` | Bearer | One of your apps; `404` if it is not yours |
@@ -162,6 +186,7 @@ auth-system/
 │   ├── src/applications/         apps registered by developers, client secrets, redirect URLs
 │   ├── src/app-users/            end users of each app
 │   ├── src/keys/                 signing keys, JWKS endpoint, key rotation
+│   ├── src/oauth/                hosted login page, one-time codes, token endpoint
 │   ├── src/common/               exception filter, input transforms
 │   ├── docker-compose.yml        local MySQL (+ optional Adminer)
 │   └── .env.example

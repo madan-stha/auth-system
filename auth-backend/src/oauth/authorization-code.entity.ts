@@ -1,0 +1,60 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+import { AppUser } from '../app-users/app-user.entity';
+import { Application } from '../applications/application.entity';
+
+/**
+ * A one-time code handed to an app after a user logs in. The app exchanges
+ * it for tokens within a minute.
+ */
+@Entity('authorization_codes')
+export class AuthorizationCode {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  // SHA-256 of the code. The code itself is never stored.
+  @Index('UQ_authorization_codes_code_hash', { unique: true })
+  @Column({ length: 64 })
+  codeHash: string;
+
+  @Index('IDX_authorization_codes_application_id')
+  @ManyToOne(() => Application, { onDelete: 'CASCADE', nullable: false })
+  @JoinColumn({
+    name: 'applicationId',
+    foreignKeyConstraintName: 'FK_authorization_codes_application',
+  })
+  application: Application;
+
+  @Index('IDX_authorization_codes_user_id')
+  @ManyToOne(() => AppUser, { onDelete: 'CASCADE', nullable: false })
+  @JoinColumn({
+    name: 'userId',
+    foreignKeyConstraintName: 'FK_authorization_codes_user',
+  })
+  user: AppUser;
+
+  // Must be repeated exactly when the code is exchanged
+  @Column({ type: 'text' })
+  redirectUri: string;
+
+  // PKCE (RFC 7636): base64url SHA-256 of a secret only the app knows
+  @Column({ length: 43 })
+  codeChallenge: string;
+
+  @Index('IDX_authorization_codes_expires_at')
+  @Column()
+  expiresAt: Date;
+
+  @Column({ type: 'datetime', nullable: true })
+  usedAt: Date | null;
+
+  @CreateDateColumn()
+  createdAt: Date;
+}

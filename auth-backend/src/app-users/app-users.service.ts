@@ -9,6 +9,7 @@ import { randomUUID } from 'crypto';
 import { Repository } from 'typeorm';
 import { ApplicationsService } from '../applications/applications.service';
 import { isUniqueViolation } from '../common/database-errors';
+import { verifyPassword } from '../common/passwords';
 import { AppUser } from './app-user.entity';
 import {
   AppUserListDto,
@@ -38,16 +39,13 @@ export class AppUsersService {
     private readonly applications: ApplicationsService,
   ) {}
 
-  /**
-   * Signs a user up to one app. Has no endpoint yet: hosted login will call
-   * it, so that a user's password is never handled by the app itself.
-   */
+  /** Signs a user up to one app. Only the hosted login page calls this. */
   async register(
     applicationId: number,
     email: string,
     password: string,
     name?: string,
-  ): Promise<AppUserResponseDto> {
+  ): Promise<AppUser> {
     const user = this.usersRepo.create({
       publicId: randomUUID(),
       application: { id: applicationId },
@@ -56,7 +54,7 @@ export class AppUsersService {
       name: name ?? null,
     });
     try {
-      return toResponse(await this.usersRepo.save(user));
+      return await this.usersRepo.save(user);
     } catch (err) {
       if (isUniqueViolation(err)) {
         throw new ConflictException(
@@ -65,6 +63,21 @@ export class AppUsersService {
       }
       throw err;
     }
+  }
+
+  /** The app's user with this email, if the password is right. */
+  async authenticate(
+    applicationId: number,
+    email: string,
+    password: string,
+  ): Promise<AppUser | null> {
+    const user = await this.usersRepo
+      .createQueryBuilder('user')
+      .addSelect('user.password')
+      .where('user.applicationId = :applicationId', { applicationId })
+      .andWhere('user.email = :email', { email })
+      .getOne();
+    return (await verifyPassword(password, user?.password)) ? user : null;
   }
 
   async list(

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { FindOptionsWhere, Repository } from 'typeorm';
 import { Application } from './application.entity';
 import {
@@ -75,6 +75,29 @@ export class ApplicationsService {
     });
     if (!app) throw new NotFoundException('Application not found');
     return app;
+  }
+
+  /** Any registered app. For login requests, not for developers. */
+  async findByClientId(clientId: string): Promise<Application | null> {
+    return this.appsRepo.findOne({ where: { clientId } });
+  }
+
+  /** The app, if the secret is right. */
+  async authenticate(
+    clientId: string,
+    clientSecret: string,
+  ): Promise<Application | null> {
+    const app = await this.appsRepo
+      .createQueryBuilder('app')
+      .addSelect('app.clientSecretHash')
+      .where('app.clientId = :clientId', { clientId })
+      .getOne();
+    if (!app) return null;
+    const matches = timingSafeEqual(
+      Buffer.from(app.clientSecretHash),
+      Buffer.from(hashClientSecret(clientSecret)),
+    );
+    return matches ? app : null;
   }
 
   async get(

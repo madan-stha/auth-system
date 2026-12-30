@@ -13,6 +13,8 @@ import { UsersModule } from '../../src/users/users.module';
 import { User } from '../../src/users/user.entity';
 import { RefreshToken } from '../../src/auth/refresh-token.entity';
 import { SigningKey } from '../../src/keys/signing-key.entity';
+import { AuthorizationCode } from '../../src/oauth/authorization-code.entity';
+import { OAuthModule } from '../../src/oauth/oauth.module';
 import { RateLimitModule } from '../../src/common/rate-limit/rate-limit.module';
 import { envValidationSchema } from '../../src/config/env.validation';
 import { configureApp } from '../../src/app.setup';
@@ -60,7 +62,14 @@ export async function createTestApp(
       }),
       TypeOrmModule.forRoot({
         type: 'sqljs',
-        entities: [User, RefreshToken, Application, AppUser, SigningKey],
+        entities: [
+          User,
+          RefreshToken,
+          Application,
+          AppUser,
+          SigningKey,
+          AuthorizationCode,
+        ],
         synchronize: true,
         dropSchema: true,
         // Fail fast on schema errors instead of retrying until timeout
@@ -71,6 +80,7 @@ export async function createTestApp(
       AuthModule,
       ApplicationsModule,
       AppUsersModule,
+      OAuthModule,
     ],
     controllers: [AppController],
     providers: [AppService],

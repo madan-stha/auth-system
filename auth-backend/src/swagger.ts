@@ -23,6 +23,14 @@ export function setupSwagger(app: INestApplication): void {
       { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
       'access-token',
     )
+    .addBasicAuth(
+      {
+        type: 'http',
+        scheme: 'basic',
+        description: 'Client id and secret of a registered app',
+      },
+      'client',
+    )
     .addCookieAuth(REFRESH_COOKIE, {
       type: 'apiKey',
       in: 'cookie',

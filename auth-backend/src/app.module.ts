@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { OAuthModule } from './oauth/oauth.module';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { AppUsersModule } from './app-users/app-users.module';
@@ -31,6 +32,7 @@ import { RateLimitModule } from './common/rate-limit/rate-limit.module';
     AuthModule,
     ApplicationsModule,
     AppUsersModule,
+    OAuthModule,
   ],
   controllers: [AppController],
   providers: [AppService],
