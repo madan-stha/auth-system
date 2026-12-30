@@ -1,10 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomUUID } from 'crypto';
 import { IsNull, LessThan, Repository } from 'typeorm';
 import { AppUser } from '../app-users/app-user.entity';
 import { Application } from '../applications/application.entity';
+import { AppSessionsService, SessionStart } from './app-sessions.service';
 import { AuthorizationCode } from './authorization-code.entity';
 import { OAuthError } from './oauth-error';
 
@@ -19,6 +20,7 @@ export class AuthorizationCodesService {
   constructor(
     @InjectRepository(AuthorizationCode)
     private readonly codesRepo: Repository<AuthorizationCode>,
+    private readonly sessions: AppSessionsService,
   ) {}
 
   /** Creates a code for a user who has just logged in to an app. */
@@ -27,6 +29,7 @@ export class AuthorizationCodesService {
     user: AppUser,
     redirectUri: string,
     codeChallenge: string,
+    browser: { userAgent?: string; ip?: string },
   ): Promise<string> {
     const code = randomBytes(32).toString('base64url');
     await this.codesRepo.save(
@@ -36,6 +39,9 @@ export class AuthorizationCodesService {
         user: { id: user.id },
         redirectUri,
         codeChallenge,
+        sessionId: randomUUID(),
+        userAgent: browser.userAgent?.slice(0, 255) ?? null,
+        ip: browser.ip?.slice(0, 45) ?? null,
         expiresAt: new Date(Date.now() + CODE_LIFETIME_MS),
         usedAt: null,
       }),
@@ -44,16 +50,17 @@ export class AuthorizationCodesService {
   }
 
   /**
-   * Exchanges a code for its user. Any attempt by the right app uses the
+   * Exchanges a code for the login it stands for. Any attempt by the right app uses the
    * code up, even a failed one, so a stolen code can't be tried repeatedly.
-   * Another app's attempt doesn't touch it.
+   * Another app's attempt doesn't touch it. A second attempt also ends the
+   * session that the first one started, since the code may have been stolen.
    */
   async redeem(
     app: Application,
     code: string,
     redirectUri: string,
     codeVerifier: string,
-  ): Promise<AppUser> {
+  ): Promise<SessionStart> {
     // The app gets one message for every failure; the reason isn't its business
     const invalid = new OAuthError(
       'invalid_grant',
@@ -75,6 +82,7 @@ export class AuthorizationCodesService {
     );
     if (!claim.affected) {
       this.logger.warn(`Authorization code replayed for app ${app.clientId}`);
+      await this.sessions.end(found.sessionId);
       throw invalid;
     }
     if (
@@ -84,7 +92,12 @@ export class AuthorizationCodesService {
     ) {
       throw invalid;
     }
-    return found.user;
+    return {
+      user: found.user,
+      sessionId: found.sessionId,
+      userAgent: found.userAgent,
+      ip: found.ip,
+    };
   }
 
   @Cron(CronExpression.EVERY_HOUR, { name: 'authorization-code-cleanup' })

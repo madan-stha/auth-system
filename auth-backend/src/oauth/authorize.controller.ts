@@ -161,7 +161,7 @@ export class AuthorizeController {
       if (!user) return retry(401, 'Wrong email or password.');
     }
 
-    await this.sendBack(res, request, user);
+    await this.sendBack(req, res, request, user);
   }
 
   private parse(query: Params): Promise<AuthorizeRequest> {
@@ -171,6 +171,7 @@ export class AuthorizeController {
   }
 
   private async sendBack(
+    req: Request,
     res: Response,
     request: AuthorizeRequest,
     user: AppUser,
@@ -180,6 +181,7 @@ export class AuthorizeController {
       user,
       request.redirectUri,
       request.codeChallenge,
+      { userAgent: req.get('user-agent'), ip: req.ip },
     );
     res.setHeader('Cache-Control', 'no-store').redirect(
       303,
