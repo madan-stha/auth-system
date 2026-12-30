@@ -33,6 +33,8 @@ describe('Swagger docs (e2e)', () => {
       '/applications',
       '/applications/{clientId}',
       '/applications/{clientId}/rotate-secret',
+      '/applications/{clientId}/users',
+      '/applications/{clientId}/users/{userId}',
       '/auth/login',
       '/auth/logout',
       '/auth/logout-all',

@@ -6,6 +6,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
+import { AppUsersModule } from './app-users/app-users.module';
 import { ApplicationsModule } from './applications/applications.module';
 import { envValidationSchema } from './config/env.validation';
 import { buildDataSourceOptions } from './database/typeorm.config';
@@ -29,6 +30,7 @@ import { RateLimitModule } from './common/rate-limit/rate-limit.module';
     UsersModule,
     AuthModule,
     ApplicationsModule,
+    AppUsersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

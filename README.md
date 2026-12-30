@@ -30,6 +30,7 @@ A full stack **JWT authentication** reference project: a **NestJS** API with sho
 - **Consistent errors**: every error is `{ statusCode, error, message, path, timestamp }`, and internal details are never exposed
 - **Role-based access control**: `user` and `admin` roles carried in the access token, with a `@Roles()` decorator and `RolesGuard` (`403` for other roles)
 - **App registration** (version 2, in progress): developers register their apps and get a `client_id` and a client secret, which is shown once and stored only as a hash. Each developer can reach only their own apps.
+- **Separate users per app** (version 2, in progress): the same email in two apps is two unrelated users with their own passwords, kept apart from developer accounts
 - **Rate limiting** per IP on every route, with a much stricter limit on login and sign-up against password guessing (`429`)
 - **Security headers** with `helmet`
 - **End-to-end tests** for the full auth flow, running against an in-memory database
@@ -105,7 +106,10 @@ Interactive docs (Swagger UI) are served at **http://localhost:3000/api/docs** w
 | `GET` | `/applications/:clientId` | Bearer | One of your apps; `404` if it is not yours |
 | `PATCH` | `/applications/:clientId` | Bearer | Change `name` or `redirectUrls` |
 | `POST` | `/applications/:clientId/rotate-secret` | Bearer | Replace the client secret; the old one stops working at once |
-| `DELETE` | `/applications/:clientId` | Bearer | Delete the app |
+| `DELETE` | `/applications/:clientId` | Bearer | Delete the app and all its users |
+| `GET` | `/applications/:clientId/users` | Bearer | Your app's users, newest first (`?limit=50&offset=0`) |
+| `GET` | `/applications/:clientId/users/:userId` | Bearer | One of your app's users |
+| `DELETE` | `/applications/:clientId/users/:userId` | Bearer | Delete one of your app's users |
 
 Redirect URLs must use `https`, except on `localhost`, and may not contain wildcards, fragments or credentials.
 
@@ -139,6 +143,7 @@ auth-system/
 │   ├── src/auth/                 login, refresh, logout, JWT strategy + guard, token cleanup job
 │   ├── src/users/                user entity, register, profile
 │   ├── src/applications/         apps registered by developers, client secrets, redirect URLs
+│   ├── src/app-users/            end users of each app
 │   ├── src/common/               exception filter, input transforms
 │   ├── docker-compose.yml        local MySQL (+ optional Adminer)
 │   └── .env.example

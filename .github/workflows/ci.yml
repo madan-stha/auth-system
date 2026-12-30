@@ -132,6 +132,8 @@ jobs:
             -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"name":"Renamed"}')
           echo "rename app -> $status"; test "$status" = 200
           test "$(node -p "const a = require('./app.json'); a.name + ' ' + a.redirectUrls[0]")" = "Renamed https://shop.example/callback"
+          status=$(curl -s -o users.json -w '%{http_code}' "http://localhost:3000/applications/$client_id/users" -H "Authorization: Bearer $token")
+          echo "list app users -> $status"; test "$status" = 200
           status=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "http://localhost:3000/applications/$client_id" -H "Authorization: Bearer $token")
           echo "delete app -> $status"; test "$status" = 204
 
