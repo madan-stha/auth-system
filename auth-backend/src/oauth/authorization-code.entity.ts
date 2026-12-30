@@ -48,6 +48,18 @@ export class AuthorizationCode {
   @Column({ length: 43 })
   codeChallenge: string;
 
+  // The session this code starts, chosen in advance so that a replayed code
+  // can end it
+  @Column({ length: 36 })
+  sessionId: string;
+
+  // The browser that logged in, passed on to the session
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  userAgent: string | null;
+
+  @Column({ type: 'varchar', length: 45, nullable: true })
+  ip: string | null;
+
   @Index('IDX_authorization_codes_expires_at')
   @Column()
   expiresAt: Date;
